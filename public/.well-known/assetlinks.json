@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mistrialog.fieldsofmistria",
+      "sha256_cert_fingerprints": [
+        "0D:D6:52:2E:55:28:95:DF:C2:AC:6B:26:C0:CD:16:4B:AA:70:3B:70:4B:C1:9B:CF:B9:94:7F:61:4A:7B:6E:FE"
+      ]
+    }
+  }
+]

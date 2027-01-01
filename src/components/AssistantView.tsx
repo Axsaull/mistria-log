@@ -8,6 +8,7 @@ import {
   Monitor,
   Moon,
   SlidersHorizontal,
+  Smartphone,
   Sun,
   Trophy,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ interface AssistantViewProps {
   authReady: boolean;
   syncing: boolean;
   themePref: ThemePreference;
+  isStandalone: boolean;
   onChangeTheme: (pref: ThemePreference) => void;
   onOpenSaveModal: () => void;
   onSignIn: () => void;
@@ -34,6 +36,7 @@ export function AssistantView({
   authReady,
   syncing,
   themePref,
+  isStandalone,
   onChangeTheme,
   onOpenSaveModal,
   onSignIn,
@@ -249,6 +252,33 @@ export function AssistantView({
               </button>
             </div>
           </div>
+          {!isStandalone && (
+            <a
+              id="download-apk-link"
+              href="/downloads/mistria-log.apk"
+              download="mistria-log.apk"
+              className="feed-row md-interactive"
+              style={{
+                justifyContent: 'space-between',
+                textDecoration: 'none',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Smartphone
+                  size={19}
+                  color="var(--accent-highlight)"
+                  aria-hidden="true"
+                />
+                <div>
+                  <div className="title-sm">Download Android APK</div>
+                  <div className="body-sm">
+                    Install Mistria Log on your Android phone
+                  </div>
+                </div>
+              </div>
+              <span className="highlight-text label-md">Download</span>
+            </a>
+          )}
         </div>
       </section>
     </div>

@@ -124,6 +124,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname === '/sw.js' ||
     url.pathname === '/healthz' ||
+    url.pathname.startsWith('/downloads/') ||
     url.pathname.startsWith('/.well-known/')
   ) {
     return;

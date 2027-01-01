@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,6 +16,28 @@ app.disable('x-powered-by');
 
 app.get('/healthz', (_req, res) => {
   res.status(200).json({ status: 'ok' });
+});
+
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  const filePath = path.join(distDir, '.well-known', 'assetlinks.json');
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(filePath);
+});
+
+app.get('/downloads/mistria-log.apk', (_req, res) => {
+  const apkPath = path.join(distDir, 'downloads', 'mistria-log.apk');
+  if (!fs.existsSync(apkPath)) {
+    res.status(404).json({ error: 'APK not found' });
+    return;
+  }
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.setHeader(
+    'Content-Disposition',
+    'attachment; filename="mistria-log.apk"'
+  );
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(apkPath);
 });
 
 // Serve hashed Vite assets with long-term immutable caching

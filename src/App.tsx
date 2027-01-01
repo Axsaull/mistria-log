@@ -910,6 +910,10 @@ export default function App() {
     });
   }, []);
 
+  const isStandalone =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+
   const showFab = activeTab === 'home' || activeTab === 'checklists';
 
   return (
@@ -1064,6 +1068,7 @@ export default function App() {
                 authReady={authReady}
                 syncing={syncing}
                 themePref={themePref}
+                isStandalone={isStandalone}
                 onChangeTheme={(pref) => {
                   setThemePref(pref);
                   showToast(
