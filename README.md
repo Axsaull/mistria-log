@@ -12,7 +12,8 @@ A daily companion and progress tracker for **Fields of Mistria** built with the 
 
 ## Live App & Cloud Setup
 
-- **Live URL:** https://mistria-log-156138649429.us-west2.run.app
+- **Custom URL:** https://mistria-companion.cloud.run
+- **Default Cloud Run URL:** https://mistria-log-156138649429.us-west2.run.app
 - **GCP Project:** `keen-mesh-76t0w` (Starter Tier, region `us-west2`)
 - **Cloud Run Service:** `mistria-log`
 - **Firestore Database:** `mistria-log-db` (`firestore.rules` + `firebase-blueprint.json`)
