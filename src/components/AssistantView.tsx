@@ -270,7 +270,7 @@ export function AssistantView({
                   aria-hidden="true"
                 />
                 <div>
-                  <div className="title-sm">Download Native Android APK (v2.2.1)</div>
+                  <div className="title-sm">Download Native Android APK (v2.2.2)</div>
                   <div className="body-sm">
                     100% Native Kotlin &amp; Compose • Portraits + Ask Caldarus Gemini AI
                   </div>

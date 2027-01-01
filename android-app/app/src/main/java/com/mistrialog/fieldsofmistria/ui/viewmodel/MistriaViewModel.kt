@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -126,12 +128,17 @@ class MistriaViewModel(
         }
     }
 
+    private val saveMutationMutex = Mutex()
+
     private fun mutateActiveSave(transform: (FarmSaveEntity) -> FarmSaveEntity) {
-        val current = uiState.value.activeSave
-        if (current.id <= 0L) return
-        val updated = transform(current)
+        val targetId = uiState.value.activeSave.id
+        if (targetId <= 0L) return
         viewModelScope.launch {
-            repository.updateSave(updated)
+            saveMutationMutex.withLock {
+                val fresh = repository.getSaveById(targetId) ?: return@withLock
+                val updated = transform(fresh)
+                repository.updateSave(updated)
+            }
         }
     }
 
@@ -462,6 +469,31 @@ class MistriaViewModel(
                 val category = params["category"]?.jsonPrimitive?.content ?: "Farming"
                 val notes = params["notes"]?.jsonPrimitive?.content.orEmpty()
                 addGoal(title, season, category, notes)
+            }
+
+            "complete_goal" -> {
+                val query = params["goalTitle"]?.jsonPrimitive?.content.orEmpty().trim().lowercase()
+                val done = params["done"]?.jsonPrimitive?.booleanOrNull ?: true
+                val match = uiState.value.goals.firstOrNull { g ->
+                    val t = g.title.lowercase()
+                    t == query || t.contains(query) || query.contains(t)
+                }
+                if (match != null) {
+                    viewModelScope.launch {
+                        repository.toggleGoalDone(match.id, done)
+                    }
+                }
+            }
+
+            "delete_goal" -> {
+                val query = params["goalTitle"]?.jsonPrimitive?.content.orEmpty().trim().lowercase()
+                val match = uiState.value.goals.firstOrNull { g ->
+                    val t = g.title.lowercase()
+                    t == query || t.contains(query) || query.contains(t)
+                }
+                if (match != null) {
+                    deleteGoal(match.id)
+                }
             }
 
             "set_museum_item" -> {

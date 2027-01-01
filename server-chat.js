@@ -173,6 +173,41 @@ const MISTRIA_TOOLS = [
   },
   {
     type: 'function',
+    name: 'complete_goal',
+    description:
+      'Mark an existing custom personal farm goal as done (or reopen it).',
+    parameters: {
+      type: 'object',
+      properties: {
+        goalTitle: {
+          type: 'string',
+          description: 'Title or keywords of the existing personal goal.',
+        },
+        done: {
+          type: 'boolean',
+          description: 'True to mark done (default true), false to reopen.',
+        },
+      },
+      required: ['goalTitle'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'delete_goal',
+    description: 'Delete an existing custom personal farm goal from the user\'s list.',
+    parameters: {
+      type: 'object',
+      properties: {
+        goalTitle: {
+          type: 'string',
+          description: 'Title or keywords of the personal goal to remove.',
+        },
+      },
+      required: ['goalTitle'],
+    },
+  },
+  {
+    type: 'function',
     name: 'mark_museum_donated',
     description:
       'Mark a Fish, Insect, Flora, or Archaeology item as donated (or un-donated) in the user\'s Mistria Museum checklist.',
@@ -325,6 +360,39 @@ function executeToolCall(name, args, data, saveContext) {
           params: { title, season, category, notes },
         },
         resultText: JSON.stringify({ status: 'added', title, season, category }),
+      };
+    }
+
+    case 'complete_goal': {
+      const goalTitle = String(safeArgs.goalTitle || '').trim();
+      if (!goalTitle) {
+        return { ok: false, message: 'Goal title was empty.' };
+      }
+      const done = safeArgs.done !== false;
+      return {
+        ok: true,
+        action: {
+          type: 'complete_goal',
+          label: `${done ? 'Completed' : 'Reopened'} goal: ${goalTitle}`,
+          params: { goalTitle, done },
+        },
+        resultText: JSON.stringify({ status: 'updated', goalTitle, done }),
+      };
+    }
+
+    case 'delete_goal': {
+      const goalTitle = String(safeArgs.goalTitle || '').trim();
+      if (!goalTitle) {
+        return { ok: false, message: 'Goal title was empty.' };
+      }
+      return {
+        ok: true,
+        action: {
+          type: 'delete_goal',
+          label: `Deleted goal: ${goalTitle}`,
+          params: { goalTitle },
+        },
+        resultText: JSON.stringify({ status: 'deleted', goalTitle }),
       };
     }
 
@@ -626,6 +694,9 @@ export function registerChatRoutes(app) {
           ? previousInteractionId.trim()
           : undefined;
 
+      const hasNonEmptyArgs = (obj) =>
+        Boolean(obj && typeof obj === 'object' && !Array.isArray(obj) && Object.keys(obj).length > 0);
+
       try {
         // Support up to 3 sequential tool-call turns seamlessly in one SSE response
         for (let round = 0; round < 3; round++) {
@@ -658,10 +729,7 @@ export function registerChatRoutes(app) {
                   callId: step.id,
                   name: step.name,
                   argsRaw: '',
-                  argsObj:
-                    step.arguments && typeof step.arguments === 'object'
-                      ? step.arguments
-                      : null,
+                  argsObj: hasNonEmptyArgs(step.arguments) ? step.arguments : null,
                 });
               }
             } else if (event.event_type === 'step.delta') {
@@ -669,17 +737,22 @@ export function registerChatRoutes(app) {
               if (delta?.type === 'text' && delta.text) {
                 writeSse(res, 'text', { delta: delta.text });
               } else if (delta?.type === 'arguments_delta') {
-                const idx = event.index ?? pendingCalls.size - 1;
-                const entry = pendingCalls.get(idx);
-                if (entry && typeof delta.arguments === 'string') {
-                  entry.argsRaw += delta.arguments;
+                const entry =
+                  (event.index != null ? pendingCalls.get(event.index) : null) ||
+                  Array.from(pendingCalls.values()).at(-1);
+                if (entry) {
+                  if (typeof delta.arguments === 'string') {
+                    entry.argsRaw += delta.arguments;
+                  } else if (hasNonEmptyArgs(delta.arguments)) {
+                    entry.argsObj = delta.arguments;
+                  }
                 }
               }
             } else if (event.event_type === 'interaction.completed') {
               if (event.interaction?.id) {
                 turnInteractionId = event.interaction.id;
               }
-              // Fallback: collect any function_call steps present on completed interaction
+              // Always merge populated function_call arguments from the completed interaction
               const steps = event.interaction?.steps || [];
               steps.forEach((step, idx) => {
                 if (step?.type === 'function_call') {
@@ -691,16 +764,9 @@ export function registerChatRoutes(app) {
                       callId: step.id,
                       name: step.name,
                       argsRaw: '',
-                      argsObj:
-                        step.arguments && typeof step.arguments === 'object'
-                          ? step.arguments
-                          : null,
+                      argsObj: hasNonEmptyArgs(step.arguments) ? step.arguments : null,
                     });
-                  } else if (
-                    !existing.argsObj &&
-                    step.arguments &&
-                    typeof step.arguments === 'object'
-                  ) {
+                  } else if (hasNonEmptyArgs(step.arguments)) {
                     existing.argsObj = step.arguments;
                   }
                 }
@@ -716,10 +782,13 @@ export function registerChatRoutes(app) {
 
           const functionResults = [];
           for (const call of pendingCalls.values()) {
-            let parsedArgs = call.argsObj;
-            if (!parsedArgs && call.argsRaw) {
+            let parsedArgs = null;
+            if (hasNonEmptyArgs(call.argsObj)) {
+              parsedArgs = call.argsObj;
+            } else if (call.argsRaw && call.argsRaw.trim()) {
               try {
-                parsedArgs = JSON.parse(call.argsRaw);
+                const parsed = JSON.parse(call.argsRaw);
+                if (hasNonEmptyArgs(parsed)) parsedArgs = parsed;
               } catch {
                 parsedArgs = {};
               }
@@ -729,6 +798,12 @@ export function registerChatRoutes(app) {
               parsedArgs || {},
               data,
               saveContext
+            );
+            console.log(
+              `[Caldarus tool] ${call.name}`,
+              JSON.stringify(parsedArgs || {}),
+              '->',
+              outcome.ok ? outcome.action?.label : outcome.message
             );
             if (outcome.ok && outcome.action) {
               writeSse(res, 'action', outcome.action);

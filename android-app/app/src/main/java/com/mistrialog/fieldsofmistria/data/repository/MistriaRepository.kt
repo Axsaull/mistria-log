@@ -91,6 +91,10 @@ class MistriaRepository(
             newId
         }
 
+    suspend fun getSaveById(saveId: Long): FarmSaveEntity? = withContext(Dispatchers.IO) {
+        farmSaveDao.getSaveById(saveId)
+    }
+
     suspend fun updateSave(save: FarmSaveEntity) = withContext(Dispatchers.IO) {
         farmSaveDao.updateSave(save.copy(updatedAt = System.currentTimeMillis()))
     }
