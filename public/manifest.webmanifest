@@ -1,0 +1,21 @@
+{
+  "name": "Mistria Log · Fields of Mistria Companion",
+  "short_name": "Mistria Log",
+  "description": "Daily companion & progress tracker for Fields of Mistria.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a1713",
+  "theme_color": "#0a1713",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

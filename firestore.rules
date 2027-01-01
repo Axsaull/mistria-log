@@ -1,0 +1,192 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// Collection farmSaves (ID: auto-generated) -> fields:
+//   ownerId: string (required, immutable, 1..128)
+//   farmName: string (required, 1..60)
+//   farmerName: string (required, 1..40)
+//   year: int (required, 1..99)
+//   season: string (required, enum Spring|Summer|Fall|Winter)
+//   day: int (required, 1..28)
+//   completedSeals: list (required, size <= 200)
+//   completedQuests: list (required, size <= 100)
+//   donatedMuseum: list (required, size <= 450)
+//   unlockedSpells: list (required, size <= 40)
+//   mineFloors: map (required, exact keys upperMines/tideCaverns/deepEarth/lavaCaves/ancientRuins, int 0..100)
+//   toolTiers: map (required, exact keys sword/pickaxe/axe/wateringCan/shovel/hoe/fishingRod/bugNet, enum Worn..Mistril)
+//   villagerHearts: map (required, size <= 60)
+//   villagerGiftedToday: list (required, size <= 50)
+//   marriedTo: string (required, 0..40)
+//   createdAt: timestamp (required, immutable, == request.time on create)
+//   updatedAt: timestamp (required, == request.time)
+//
+// Collection seasonalTasks (ID: auto-generated) -> fields:
+//   ownerId: string (required, immutable, 1..128)
+//   saveId: string (required, immutable, 1..80, must reference caller-owned farmSaves doc on create)
+//   title: string (required, 1..120)
+//   season: string (required, enum All|Spring|Summer|Fall|Winter)
+//   category: string (required, enum Farming|Mines & Seals|Museum|Town Repairs|Villagers|Ranching & Magic)
+//   done: bool (required)
+//   notes: string (required, 0..300)
+//   createdAt: timestamp (required, immutable, == request.time on create)
+//   updatedAt: timestamp (required, == request.time)
+//
+// Access Matrix:
+// Collection farmSaves -> get/list/delete: owner (resource.data.ownerId == request.auth.uid);
+//   create: authenticated owner (request.resource.data.ownerId == request.auth.uid);
+//   update: owner (ownerId & createdAt immutable; all other gameplay progress fields mutable with full schema validation).
+// Collection seasonalTasks -> get/list/delete: owner (resource.data.ownerId == request.auth.uid);
+//   create: authenticated owner whose saveId references an existing caller-owned farmSaves doc;
+//   update: owner (ownerId, saveId, createdAt immutable; title, season, category, done, notes, updatedAt mutable).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isExistingOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidSeason(val) {
+      return val is string && val in ['Spring', 'Summer', 'Fall', 'Winter'];
+    }
+
+    function isValidTaskSeason(val) {
+      return val is string && val in ['All', 'Spring', 'Summer', 'Fall', 'Winter'];
+    }
+
+    function isValidTaskCategory(val) {
+      return val is string
+        && val in ['Farming', 'Mines & Seals', 'Museum', 'Town Repairs', 'Villagers', 'Ranching & Magic'];
+    }
+
+    function isValidToolTier(val) {
+      return val is string && val in ['Worn', 'Copper', 'Iron', 'Silver', 'Gold', 'Mistril'];
+    }
+
+    function isValidFloor(val) {
+      return val is int && val >= 0 && val <= 100;
+    }
+
+    function isValidMineFloors(floors) {
+      return floors is map
+        && floors.keys().hasAll(['upperMines', 'tideCaverns', 'deepEarth', 'lavaCaves', 'ancientRuins'])
+        && floors.keys().hasOnly(['upperMines', 'tideCaverns', 'deepEarth', 'lavaCaves', 'ancientRuins'])
+        && isValidFloor(floors.upperMines)
+        && isValidFloor(floors.tideCaverns)
+        && isValidFloor(floors.deepEarth)
+        && isValidFloor(floors.lavaCaves)
+        && isValidFloor(floors.ancientRuins);
+    }
+
+    function isValidToolTiers(tools) {
+      return tools is map
+        && tools.keys().hasAll(['sword', 'pickaxe', 'axe', 'wateringCan', 'shovel', 'hoe', 'fishingRod', 'bugNet'])
+        && tools.keys().hasOnly(['sword', 'pickaxe', 'axe', 'wateringCan', 'shovel', 'hoe', 'fishingRod', 'bugNet'])
+        && isValidToolTier(tools.sword)
+        && isValidToolTier(tools.pickaxe)
+        && isValidToolTier(tools.axe)
+        && isValidToolTier(tools.wateringCan)
+        && isValidToolTier(tools.shovel)
+        && isValidToolTier(tools.hoe)
+        && isValidToolTier(tools.fishingRod)
+        && isValidToolTier(tools.bugNet);
+    }
+
+    function isValidFarmSave(data) {
+      return data.keys().hasAll([
+          'ownerId', 'farmName', 'farmerName', 'year', 'season', 'day',
+          'completedSeals', 'completedQuests', 'donatedMuseum', 'unlockedSpells',
+          'mineFloors', 'toolTiers', 'villagerHearts', 'villagerGiftedToday',
+          'marriedTo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'farmName', 'farmerName', 'year', 'season', 'day',
+          'completedSeals', 'completedQuests', 'donatedMuseum', 'unlockedSpells',
+          'mineFloors', 'toolTiers', 'villagerHearts', 'villagerGiftedToday',
+          'marriedTo', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 60
+        && data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 40
+        && data.year is int && data.year >= 1 && data.year <= 99
+        && isValidSeason(data.season)
+        && data.day is int && data.day >= 1 && data.day <= 28
+        && data.completedSeals is list && data.completedSeals.size() <= 200
+        && data.completedQuests is list && data.completedQuests.size() <= 100
+        && data.donatedMuseum is list && data.donatedMuseum.size() <= 450
+        && data.unlockedSpells is list && data.unlockedSpells.size() <= 40
+        && isValidMineFloors(data.mineFloors)
+        && isValidToolTiers(data.toolTiers)
+        && data.villagerHearts is map && data.villagerHearts.keys().size() <= 60
+        && data.villagerGiftedToday is list && data.villagerGiftedToday.size() <= 50
+        && data.marriedTo is string && data.marriedTo.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeasonalTask(data) {
+      return data.keys().hasAll([
+          'ownerId', 'saveId', 'title', 'season', 'category',
+          'done', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'saveId', 'title', 'season', 'category',
+          'done', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.saveId is string && data.saveId.size() >= 1 && data.saveId.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidTaskSeason(data.season)
+        && isValidTaskCategory(data.category)
+        && data.done is bool
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function ownsParentSave(saveId) {
+      return exists(/databases/$(database)/documents/farmSaves/$(saveId))
+        && get(/databases/$(database)/documents/farmSaves/$(saveId)).data.ownerId == request.auth.uid;
+    }
+
+    match /farmSaves/{saveId} {
+      allow get, list: if isExistingOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidFarmSave(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isExistingOwner()
+        && isValidFarmSave(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isExistingOwner();
+    }
+
+    match /seasonalTasks/{taskId} {
+      allow get, list: if isExistingOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSeasonalTask(request.resource.data)
+        && ownsParentSave(request.resource.data.saveId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isExistingOwner()
+        && isValidSeasonalTask(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'saveId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isExistingOwner();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

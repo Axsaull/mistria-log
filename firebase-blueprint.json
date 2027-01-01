@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "FarmSave": {
+      "title": "FarmSave",
+      "description": "A Fields of Mistria farm save storing current in-game date, Mines seal offerings, Town Repair and story quests, Museum donations, Mines biome depths, Blacksmith tool tiers, Caldarus Dragon spells, and villager relationships.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the farm save owner.",
+          "maxLength": 128
+        },
+        "farmName": {
+          "type": "string",
+          "description": "Display name of the player's Mistria farm.",
+          "maxLength": 60
+        },
+        "farmerName": {
+          "type": "string",
+          "description": "Display name of the player character.",
+          "maxLength": 40
+        },
+        "year": {
+          "type": "integer",
+          "description": "Current in-game year (1 to 99)."
+        },
+        "season": {
+          "type": "string",
+          "description": "Current in-game season.",
+          "enum": ["Spring", "Summer", "Fall", "Winter"]
+        },
+        "day": {
+          "type": "integer",
+          "description": "Current in-game day of season (1 to 28)."
+        },
+        "completedSeals": {
+          "type": "array",
+          "description": "IDs of Mine seal offerings and highlight collection requirements submitted by the player.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "completedQuests": {
+          "type": "array",
+          "description": "IDs of Town Repair projects and main story quests completed by the player.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "donatedMuseum": {
+          "type": "array",
+          "description": "IDs of Museum items donated across Fish, Insects, Flora, and Archaeology wings.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "unlockedSpells": {
+          "type": "array",
+          "description": "IDs of Caldarus Dragon spells and shrine blessings unlocked by the player.",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "mineFloors": {
+          "type": "object",
+          "description": "Deepest reached floor in each of the five Mines biomes.",
+          "properties": {
+            "upperMines": { "type": "integer" },
+            "tideCaverns": { "type": "integer" },
+            "deepEarth": { "type": "integer" },
+            "lavaCaves": { "type": "integer" },
+            "ancientRuins": { "type": "integer" }
+          },
+          "required": ["upperMines", "tideCaverns", "deepEarth", "lavaCaves", "ancientRuins"]
+        },
+        "toolTiers": {
+          "type": "object",
+          "description": "Current upgrade tier for each Mistria farm and mining tool.",
+          "properties": {
+            "sword": { "type": "string", "enum": ["Worn", "Copper", "Iron", "Silver", "Gold", "Mistril"] },
+            "pickaxe": { "type": "string", "enum": ["Worn", "Copper", "Iron", "Silver", "Gold", "Mistril"] },
+            "axe": { "type": "string", "enum": ["Worn", "Copper", "Iron", "Silver", "Gold", "Mistril"] },
+            "wateringCan": { "type": "string", "enum": ["Worn", "Copper", "Iron", "Silver", "Gold", "Mistril"] },
+            "shovel": { "type": "string", "enum": ["Worn", "Copper", "Iron", "Silver", "Gold", "Mistril"] },
+            "hoe": { "type": "string", "enum": ["Worn", "Copper", "Iron", "Silver", "Gold", "Mistril"] },
+            "fishingRod": { "type": "string", "enum": ["Worn", "Copper", "Iron", "Silver", "Gold", "Mistril"] },
+            "bugNet": { "type": "string", "enum": ["Worn", "Copper", "Iron", "Silver", "Gold", "Mistril"] }
+          },
+          "required": ["sword", "pickaxe", "axe", "wateringCan", "shovel", "hoe", "fishingRod", "bugNet"]
+        },
+        "villagerHearts": {
+          "type": "object",
+          "description": "Map of villager ID to current heart level (0 to 10)."
+        },
+        "villagerGiftedToday": {
+          "type": "array",
+          "description": "Villager IDs who received their daily gift on the current in-game day.",
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "marriedTo": {
+          "type": "string",
+          "description": "Villager ID of spouse, or empty string if unmarried.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the save was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the save was last modified."
+        }
+      },
+      "required": [
+        "ownerId",
+        "farmName",
+        "farmerName",
+        "year",
+        "season",
+        "day",
+        "completedSeals",
+        "completedQuests",
+        "donatedMuseum",
+        "unlockedSpells",
+        "mineFloors",
+        "toolTiers",
+        "villagerHearts",
+        "villagerGiftedToday",
+        "marriedTo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SeasonalTask": {
+      "title": "SeasonalTask",
+      "description": "A custom user-created seasonal or daily goal for a specific Fields of Mistria farm save.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the task owner.",
+          "maxLength": 128
+        },
+        "saveId": {
+          "type": "string",
+          "description": "ID of the FarmSave this task belongs to.",
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "description": "Short description of the seasonal or daily task.",
+          "maxLength": 120
+        },
+        "season": {
+          "type": "string",
+          "description": "Target season for this task.",
+          "enum": ["All", "Spring", "Summer", "Fall", "Winter"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Category tag for the task.",
+          "enum": ["Farming", "Mines & Seals", "Museum", "Town Repairs", "Villagers", "Ranching & Magic"]
+        },
+        "done": {
+          "type": "boolean",
+          "description": "Whether the task has been completed."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes or reminders for this task.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the task was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the task was last modified."
+        }
+      },
+      "required": [
+        "ownerId",
+        "saveId",
+        "title",
+        "season",
+        "category",
+        "done",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/farmSaves/{saveId}": {
+      "schema": "FarmSave",
+      "description": "Per-user Fields of Mistria farm saves and tracked game progression."
+    },
+    "/seasonalTasks/{taskId}": {
+      "schema": "SeasonalTask",
+      "description": "Per-user custom seasonal and daily goals linked to a farm save."
+    }
+  }
+}
