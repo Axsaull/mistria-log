@@ -8,7 +8,23 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const CHAT_MODEL = 'gemini-helium';
+const CHAT_MODELS = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
 const DATA_PATH = path.join(__dirname, 'server-data', 'mistria_data.json');
+
+function isTransientOverloadError(err) {
+  const text = String(err?.message || err || '').toLowerCase();
+  const status = Number(err?.status || err?.statusCode || err?.httpMeta?.response?.status || 0);
+  return (
+    status === 503 ||
+    status === 429 ||
+    status === 500 ||
+    text.includes('503') ||
+    text.includes('service_unavailable') ||
+    text.includes('high demand') ||
+    text.includes('overloaded') ||
+    text.includes('temporarily unavailable')
+  );
+}
 
 let catalog = null;
 let compactAlmanac = '';
@@ -697,21 +713,66 @@ export function registerChatRoutes(app) {
       const hasNonEmptyArgs = (obj) =>
         Boolean(obj && typeof obj === 'object' && !Array.isArray(obj) && Object.keys(obj).length > 0);
 
+      let activeModel = CHAT_MODEL;
+
+      async function openStreamWithFallback(inputPayload, prevId, roundIdx) {
+        const candidates =
+          roundIdx === 0
+            ? CHAT_MODELS
+            : [activeModel, ...CHAT_MODELS.filter((m) => m !== activeModel)];
+
+        let lastErr = null;
+        for (let i = 0; i < candidates.length; i++) {
+          const candidate = candidates[i];
+          const body = {
+            model: candidate,
+            system_instruction: systemInstruction,
+            tools: MISTRIA_TOOLS,
+            input: inputPayload,
+            stream: true,
+          };
+          // Only attach previous_interaction_id when staying on the same model
+          if (prevId && (i === 0 || candidate === activeModel)) {
+            body.previous_interaction_id = prevId;
+          }
+
+          try {
+            const stream = await ai.interactions.create(body);
+            activeModel = candidate;
+            return stream;
+          } catch (err) {
+            lastErr = err;
+            if (!isTransientOverloadError(err)) {
+              // If previous_interaction_id failed due to cross-model mismatch, retry once without it
+              if (body.previous_interaction_id && roundIdx === 0) {
+                delete body.previous_interaction_id;
+                try {
+                  const retryStream = await ai.interactions.create(body);
+                  activeModel = candidate;
+                  return retryStream;
+                } catch (retryErr) {
+                  lastErr = retryErr;
+                  if (!isTransientOverloadError(retryErr)) throw retryErr;
+                }
+              } else {
+                throw err;
+              }
+            }
+            console.warn(
+              `[Caldarus fallback] ${candidate} overloaded (503), trying next model...`
+            );
+            if (i < candidates.length - 1) {
+              await new Promise((r) => setTimeout(r, 350));
+            }
+          }
+        }
+        throw lastErr || new Error('All Gemini models are temporarily busy. Please try again in a moment.');
+      }
+
       try {
         // Support up to 3 sequential tool-call turns seamlessly in one SSE response
         for (let round = 0; round < 3; round++) {
-          const requestBody = {
-            model: CHAT_MODEL,
-            system_instruction: systemInstruction,
-            tools: MISTRIA_TOOLS,
-            input: nextInput,
-            stream: true,
-          };
-          if (currentPrevId) {
-            requestBody.previous_interaction_id = currentPrevId;
-          }
-
-          const stream = await ai.interactions.create(requestBody);
+          const stream = await openStreamWithFallback(nextInput, currentPrevId, round);
 
           let turnInteractionId = currentPrevId;
           const pendingCalls = new Map();
