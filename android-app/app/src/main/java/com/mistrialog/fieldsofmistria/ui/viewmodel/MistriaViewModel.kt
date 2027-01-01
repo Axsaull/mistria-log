@@ -1,5 +1,6 @@
 package com.mistrialog.fieldsofmistria.ui.viewmodel
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -8,6 +9,9 @@ import com.mistrialog.fieldsofmistria.data.local.CustomGoalEntity
 import com.mistrialog.fieldsofmistria.data.local.FarmSaveEntity
 import com.mistrialog.fieldsofmistria.data.model.MistriaConstants
 import com.mistrialog.fieldsofmistria.data.model.MistriaStaticCatalog
+import com.mistrialog.fieldsofmistria.data.remote.CaldarusChatClient
+import com.mistrialog.fieldsofmistria.data.remote.ChatStreamEvent
+import com.mistrialog.fieldsofmistria.data.remote.PreparedChatImage
 import com.mistrialog.fieldsofmistria.data.repository.MistriaRepository
 import com.mistrialog.fieldsofmistria.data.repository.TownRankBreakdown
 import com.mistrialog.fieldsofmistria.ui.theme.ThemeMode
@@ -15,11 +19,32 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+
+data class ChatMessage(
+    val id: Long,
+    val isUser: Boolean,
+    val text: String,
+    val actions: List<String> = emptyList(),
+    val imagePreview: Bitmap? = null,
+    val isStreaming: Boolean = false,
+    val isError: Boolean = false,
+)
+
+data class CaldarusChatUiState(
+    val messages: List<ChatMessage> = emptyList(),
+    val isStreaming: Boolean = false,
+    val previousInteractionId: String? = null,
+)
 
 @Immutable
 data class MistriaUiState(
@@ -293,6 +318,197 @@ class MistriaViewModel(
     fun deleteSave(saveId: Long) {
         viewModelScope.launch {
             repository.deleteSave(saveId)
+        }
+    }
+
+    private val _chatState = MutableStateFlow(CaldarusChatUiState())
+    val chatState: StateFlow<CaldarusChatUiState> = _chatState.asStateFlow()
+    private var nextChatMsgId = 1L
+
+    fun clearCaldarusChat() {
+        _chatState.value = CaldarusChatUiState()
+    }
+
+    fun sendCaldarusMessage(
+        prompt: String,
+        image: PreparedChatImage? = null,
+    ) {
+        val trimmed = prompt.trim()
+        if (_chatState.value.isStreaming || (trimmed.isEmpty() && image == null)) return
+
+        val snapshot = uiState.value
+        val saveContext = CaldarusChatClient.buildSaveContext(
+            save = snapshot.activeSave,
+            catalog = snapshot.catalog,
+            rank = snapshot.townRank,
+            goals = snapshot.goals,
+        )
+
+        val userMsgId = nextChatMsgId++
+        val assistantMsgId = nextChatMsgId++
+        val prevId = _chatState.value.previousInteractionId
+
+        val displayUserText = trimmed.ifEmpty { "Scan this screen photo against my save" }
+        _chatState.update { state ->
+            state.copy(
+                isStreaming = true,
+                messages = state.messages +
+                    ChatMessage(
+                        id = userMsgId,
+                        isUser = true,
+                        text = displayUserText,
+                        imagePreview = image?.previewBitmap,
+                    ) +
+                    ChatMessage(
+                        id = assistantMsgId,
+                        isUser = false,
+                        text = "",
+                        isStreaming = true,
+                    ),
+            )
+        }
+
+        viewModelScope.launch {
+            CaldarusChatClient.streamChat(
+                message = trimmed,
+                imageBase64 = image?.base64Jpeg,
+                previousInteractionId = prevId,
+                saveContext = saveContext,
+            ).collect { event ->
+                when (event) {
+                    is ChatStreamEvent.TextDelta -> {
+                        _chatState.update { state ->
+                            state.copy(
+                                messages = state.messages.map { m ->
+                                    if (m.id == assistantMsgId) m.copy(text = m.text + event.delta) else m
+                                }
+                            )
+                        }
+                    }
+
+                    is ChatStreamEvent.ToolAction -> {
+                        applyCaldarusAction(event)
+                        _chatState.update { state ->
+                            state.copy(
+                                messages = state.messages.map { m ->
+                                    if (m.id == assistantMsgId) {
+                                        m.copy(actions = m.actions + event.label)
+                                    } else m
+                                }
+                            )
+                        }
+                    }
+
+                    is ChatStreamEvent.Done -> {
+                        _chatState.update { state ->
+                            state.copy(
+                                isStreaming = false,
+                                previousInteractionId = event.interactionId ?: state.previousInteractionId,
+                                messages = state.messages.map { m ->
+                                    if (m.id == assistantMsgId) {
+                                        m.copy(
+                                            isStreaming = false,
+                                            text = m.text.ifBlank {
+                                                if (m.actions.isNotEmpty()) "Done — I updated your Mistria Log save." else "Done."
+                                            },
+                                        )
+                                    } else m
+                                },
+                            )
+                        }
+                    }
+
+                    is ChatStreamEvent.Error -> {
+                        _chatState.update { state ->
+                            state.copy(
+                                isStreaming = false,
+                                messages = state.messages.map { m ->
+                                    if (m.id == assistantMsgId) {
+                                        m.copy(
+                                            isStreaming = false,
+                                            isError = true,
+                                            text = event.message,
+                                        )
+                                    } else m
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun applyCaldarusAction(action: ChatStreamEvent.ToolAction) {
+        val params = action.params
+        when (action.type) {
+            "add_goal" -> {
+                val title = params["title"]?.jsonPrimitive?.content.orEmpty()
+                val season = params["season"]?.jsonPrimitive?.content ?: uiState.value.activeSave.season
+                val category = params["category"]?.jsonPrimitive?.content ?: "Farming"
+                val notes = params["notes"]?.jsonPrimitive?.content.orEmpty()
+                addGoal(title, season, category, notes)
+            }
+
+            "set_museum_item" -> {
+                val itemId = params["itemId"]?.jsonPrimitive?.content.orEmpty()
+                val donated = params["donated"]?.jsonPrimitive?.booleanOrNull ?: true
+                if (itemId.isNotEmpty()) {
+                    mutateActiveSave { cur ->
+                        val next = if (donated) cur.donatedMuseum + itemId else cur.donatedMuseum - itemId
+                        cur.copy(donatedMuseum = next)
+                    }
+                }
+            }
+
+            "set_seal_item" -> {
+                val itemId = params["itemId"]?.jsonPrimitive?.content.orEmpty()
+                val completed = params["completed"]?.jsonPrimitive?.booleanOrNull ?: true
+                if (itemId.isNotEmpty()) {
+                    mutateActiveSave { cur ->
+                        val next = if (completed) cur.completedSeals + itemId else cur.completedSeals - itemId
+                        cur.copy(completedSeals = next)
+                    }
+                }
+            }
+
+            "set_quest" -> {
+                val questId = params["questId"]?.jsonPrimitive?.content.orEmpty()
+                val completed = params["completed"]?.jsonPrimitive?.booleanOrNull ?: true
+                if (questId.isNotEmpty()) {
+                    mutateActiveSave { cur ->
+                        val next = if (completed) cur.completedQuests + questId else cur.completedQuests - questId
+                        cur.copy(completedQuests = next)
+                    }
+                }
+            }
+
+            "set_villager_hearts" -> {
+                val villagerId = params["villagerId"]?.jsonPrimitive?.content.orEmpty()
+                val hearts = params["hearts"]?.jsonPrimitive?.intOrNull ?: return
+                if (villagerId.isNotEmpty()) {
+                    setVillagerHearts(villagerId, hearts)
+                }
+            }
+
+            "set_daily_gift" -> {
+                val villagerId = params["villagerId"]?.jsonPrimitive?.content.orEmpty()
+                val gifted = params["gifted"]?.jsonPrimitive?.booleanOrNull ?: true
+                if (villagerId.isNotEmpty()) {
+                    mutateActiveSave { cur ->
+                        val next = if (gifted) cur.villagerGiftedToday + villagerId else cur.villagerGiftedToday - villagerId
+                        cur.copy(villagerGiftedToday = next)
+                    }
+                }
+            }
+
+            "update_mine_floor" -> {
+                val biomeKey = params["biomeKey"]?.jsonPrimitive?.content.orEmpty()
+                val floor = params["floor"]?.jsonPrimitive?.intOrNull ?: return
+                if (biomeKey.isNotEmpty()) {
+                    updateMineFloor(biomeKey, floor)
+                }
+            }
         }
     }
 

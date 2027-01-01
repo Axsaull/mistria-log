@@ -147,6 +147,7 @@ fun HomeScreen(
     @Suppress("UNUSED_PARAMETER") onStepDay: (Int) -> Unit,
     onUpdateDate: (Int, String, Int) -> Unit,
     onOpenSaveManager: () -> Unit,
+    onOpenCaldarusChat: () -> Unit,
     onToggleSealItem: (String) -> Unit,
     onToggleGoal: (CustomGoalEntity) -> Unit,
     onSetHearts: (String, Int) -> Unit,
@@ -266,6 +267,7 @@ fun HomeScreen(
                 onNextDay = { animateToOffset(1) },
                 onOpenCalendar = { showCalendarDialog = true },
                 onOpenSaveManager = onOpenSaveManager,
+                onOpenCaldarusChat = onOpenCaldarusChat,
                 onSelectVillager = { selectedVillagerId = it },
                 onToggleSealItem = onToggleSealItem,
                 onToggleGoal = onToggleGoal,
@@ -339,6 +341,7 @@ private fun HomeDayPage(
     onNextDay: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenSaveManager: () -> Unit,
+    onOpenCaldarusChat: () -> Unit,
     onSelectVillager: (String) -> Unit,
     onToggleSealItem: (String) -> Unit,
     onToggleGoal: (CustomGoalEntity) -> Unit,
@@ -575,25 +578,48 @@ private fun HomeDayPage(
                         }
                     }
 
-                    // Subtle swipe & calendar hint row
+                    // Subtle swipe hint + Ask Caldarus Gemini button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Swipe anywhere to change days • Tap date for calendar",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.CalendarMonth,
-                            contentDescription = "Open calendar",
-                            tint = scheme.primary,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
-                                .size(16.dp)
+                                .weight(1f)
                                 .clickable(onClick = onOpenCalendar),
-                        )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = "Open calendar",
+                                tint = scheme.primary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = "Swipe anywhere • Calendar",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = scheme.primaryContainer,
+                            border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onOpenCaldarusChat),
+                        ) {
+                            Text(
+                                text = "✨ Ask Caldarus",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
             }

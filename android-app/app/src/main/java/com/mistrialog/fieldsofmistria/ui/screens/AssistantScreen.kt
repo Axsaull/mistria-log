@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.mistrialog.fieldsofmistria.ui.components.AnimatedGradientProgressBar
 import com.mistrialog.fieldsofmistria.ui.components.GlassCard
 import com.mistrialog.fieldsofmistria.ui.components.SectionHeader
+import com.mistrialog.fieldsofmistria.ui.components.VillagerAvatarBadge
 import com.mistrialog.fieldsofmistria.ui.theme.LocalMistriaGlass
 import com.mistrialog.fieldsofmistria.ui.theme.ThemeMode
 import com.mistrialog.fieldsofmistria.ui.viewmodel.MistriaUiState
@@ -57,6 +58,7 @@ fun AssistantScreen(
     bottomPadding: Dp,
     onSetThemeMode: (ThemeMode) -> Unit,
     onOpenSaveManager: () -> Unit,
+    onOpenCaldarusChat: () -> Unit,
 ) {
     val save = uiState.activeSave
     val rank = uiState.townRank
@@ -77,7 +79,49 @@ fun AssistantScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "asst_header", contentType = "header") {
-            SectionHeader(title = "Mistria Assistant", trailing = "Native v2.1.0")
+            SectionHeader(title = "Mistria Assistant", trailing = "Native v2.2.0")
+        }
+
+        // Ask Caldarus (Gemini AI) Hero Card
+        item(key = "asst_caldarus_ai", contentType = "caldarus_ai") {
+            GlassCard(
+                elevated = true,
+                cornerRadius = 24.dp,
+                onClick = onOpenCaldarusChat,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    VillagerAvatarBadge(
+                        name = "Caldarus",
+                        villagerId = "caldarus",
+                        accentHex = "#2ea86f",
+                        size = 54.dp,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = "✨ Ask Caldarus",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = scheme.onSurface,
+                        )
+                        Text(
+                            text = "Save-aware Gemini chat, hands-free checklist logging, gift matching & screen scanning.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    FilledTonalButton(onClick = onOpenCaldarusChat) {
+                        Text("Chat")
+                    }
+                }
+            }
         }
 
         // Elevated Town Rank Card
@@ -267,7 +311,7 @@ fun AssistantScreen(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Mistria Log v2.1.0 Native",
+                            text = "Mistria Log v2.2.0 Native",
                             style = MaterialTheme.typography.titleMedium,
                             color = scheme.onSurface,
                         )

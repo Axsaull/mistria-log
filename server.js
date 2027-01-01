@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { registerChatRoutes } from './server-chat.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,6 +18,8 @@ app.disable('x-powered-by');
 app.get('/healthz', (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
+
+registerChatRoutes(app);
 
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   const filePath = path.join(distDir, '.well-known', 'assetlinks.json');

@@ -55,6 +55,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mistrialog.fieldsofmistria.ui.components.CaldarusChatSheet
 import com.mistrialog.fieldsofmistria.ui.components.MistriaBackdrop
 import com.mistrialog.fieldsofmistria.ui.components.QuickGoalBottomSheet
 import com.mistrialog.fieldsofmistria.ui.components.SaveManagerBottomSheet
@@ -87,6 +89,7 @@ fun MistriaAppShell(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: MistriaTab.HOME.route
+    val chatState by viewModel.chatState.collectAsStateWithLifecycle()
 
     // Hoisted scroll states so switching tabs is instant & preserves exact scroll position
     val homeListState = rememberLazyListState()
@@ -97,6 +100,7 @@ fun MistriaAppShell(
 
     var showGoalSheet by rememberSaveable { mutableStateOf(false) }
     var showSaveSheet by rememberSaveable { mutableStateOf(false) }
+    var showChatSheet by rememberSaveable { mutableStateOf(false) }
 
     val showFab = currentRoute == MistriaTab.HOME.route || currentRoute == MistriaTab.CHECKLISTS.route
 
@@ -156,6 +160,7 @@ fun MistriaAppShell(
                         onStepDay = viewModel::stepDay,
                         onUpdateDate = viewModel::updateDate,
                         onOpenSaveManager = { showSaveSheet = true },
+                        onOpenCaldarusChat = { showChatSheet = true },
                         onToggleSealItem = viewModel::toggleSealItem,
                         onToggleGoal = viewModel::toggleGoal,
                         onSetHearts = viewModel::setVillagerHearts,
@@ -207,6 +212,7 @@ fun MistriaAppShell(
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         onSetThemeMode = viewModel::setThemeMode,
                         onOpenSaveManager = { showSaveSheet = true },
+                        onOpenCaldarusChat = { showChatSheet = true },
                     )
                 }
             }
@@ -230,6 +236,17 @@ fun MistriaAppShell(
                 onRenameSave = viewModel::renameActiveSave,
                 onCreateSave = viewModel::createSave,
                 onDeleteSave = viewModel::deleteSave,
+            )
+        }
+
+        if (showChatSheet) {
+            CaldarusChatSheet(
+                farmName = uiState.activeSave.farmName,
+                dateLabel = "${uiState.activeSave.season} ${uiState.activeSave.day}, Year ${uiState.activeSave.year}",
+                chatState = chatState,
+                onDismiss = { showChatSheet = false },
+                onSendMessage = viewModel::sendCaldarusMessage,
+                onClearChat = viewModel::clearCaldarusChat,
             )
         }
     }
