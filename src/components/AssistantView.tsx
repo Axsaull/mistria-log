@@ -270,9 +270,9 @@ export function AssistantView({
                   aria-hidden="true"
                 />
                 <div>
-                  <div className="title-sm">Download Native Android APK (v2.0.1)</div>
+                  <div className="title-sm">Download Native Android APK (v2.1.0)</div>
                   <div className="body-sm">
-                    100% Native Kotlin &amp; Compose • Offline Room SQLite (2.4 MB)
+                    100% Native Kotlin &amp; Compose • Offline Room SQLite + Portraits
                   </div>
                 </div>
               </div>

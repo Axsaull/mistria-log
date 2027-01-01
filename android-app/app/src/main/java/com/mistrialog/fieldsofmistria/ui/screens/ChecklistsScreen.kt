@@ -506,7 +506,8 @@ private fun ChecklistDetailView(
                                     VillagerAvatarBadge(
                                         name = v.name,
                                         accentHex = v.accentColor,
-                                        size = 40.dp,
+                                        size = 48.dp,
+                                        villagerId = v.id,
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Row(

@@ -462,7 +462,8 @@ private fun ExpandableVillagerCard(
                 VillagerAvatarBadge(
                     name = villager.name,
                     accentHex = villager.accentColor,
-                    size = 40.dp,
+                    size = 46.dp,
+                    villagerId = villager.id,
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Row(

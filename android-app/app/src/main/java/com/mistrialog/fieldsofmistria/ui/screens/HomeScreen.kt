@@ -630,7 +630,8 @@ private fun HomeDayPage(
                         VillagerAvatarBadge(
                             name = villager.name,
                             accentHex = villager.accentColor,
-                            size = 44.dp,
+                            size = 48.dp,
+                            villagerId = villager.id,
                         )
                         Column(
                             modifier = Modifier.weight(1f),
@@ -697,7 +698,8 @@ private fun HomeDayPage(
                                 VillagerAvatarBadge(
                                     name = villager.name,
                                     accentHex = villager.accentColor,
-                                    size = 34.dp,
+                                    size = 42.dp,
+                                    villagerId = villager.id,
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -985,7 +987,8 @@ private fun VillagerQuickDetailSheet(
             VillagerAvatarBadge(
                 name = villager.name,
                 accentHex = villager.accentColor,
-                size = 52.dp,
+                size = 60.dp,
+                villagerId = villager.id,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

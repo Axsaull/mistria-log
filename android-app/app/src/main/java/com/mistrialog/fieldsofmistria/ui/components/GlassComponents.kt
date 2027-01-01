@@ -348,32 +348,97 @@ fun SpringHeartsRow(
     }
 }
 
+@androidx.annotation.DrawableRes
+fun villagerPortraitRes(idOrName: String): Int? = when (idOrName.trim().lowercase()) {
+    "adeline" -> R.drawable.portrait_adeline
+    "balor" -> R.drawable.portrait_balor
+    "caldarus" -> R.drawable.portrait_caldarus
+    "celine" -> R.drawable.portrait_celine
+    "darcy" -> R.drawable.portrait_darcy
+    "dell" -> R.drawable.portrait_dell
+    "dozy" -> R.drawable.portrait_dozy
+    "eiland" -> R.drawable.portrait_eiland
+    "elsie" -> R.drawable.portrait_elsie
+    "errol" -> R.drawable.portrait_errol
+    "hayden" -> R.drawable.portrait_hayden
+    "hemlock" -> R.drawable.portrait_hemlock
+    "henrietta" -> R.drawable.portrait_henrietta
+    "holt" -> R.drawable.portrait_holt
+    "josephine" -> R.drawable.portrait_josephine
+    "juniper" -> R.drawable.portrait_juniper
+    "landen" -> R.drawable.portrait_landen
+    "louis" -> R.drawable.portrait_louis
+    "luc" -> R.drawable.portrait_luc
+    "maple" -> R.drawable.portrait_maple
+    "march" -> R.drawable.portrait_march
+    "merri" -> R.drawable.portrait_merri
+    "nora" -> R.drawable.portrait_nora
+    "olric" -> R.drawable.portrait_olric
+    "reina" -> R.drawable.portrait_reina
+    "ryis" -> R.drawable.portrait_ryis
+    "seridia" -> R.drawable.portrait_seridia
+    "stillwell" -> R.drawable.portrait_stillwell
+    "taliferro" -> R.drawable.portrait_taliferro
+    "terithia" -> R.drawable.portrait_terithia
+    "valen" -> R.drawable.portrait_valen
+    "vera" -> R.drawable.portrait_vera
+    "wheedle" -> R.drawable.portrait_wheedle
+    "zorel" -> R.drawable.portrait_zorel
+    else -> null
+}
+
 @Composable
 fun VillagerAvatarBadge(
     name: String,
     accentHex: String? = null,
-    size: Dp = 32.dp,
+    size: Dp = 40.dp,
     modifier: Modifier = Modifier,
+    villagerId: String? = null,
 ) {
     val glass = LocalMistriaGlass.current
-    val bgColor = accentHex?.let {
+    val portraitRes = villagerPortraitRes(villagerId ?: name)
+    val ringColor = accentHex?.let {
         runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
-    } ?: glass.medallionBg
-    val fgColor = if (accentHex != null) Color.White else Color(0xFF0D2118)
+    } ?: glass.glassHighlightTop
 
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(bgColor),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = name.take(1).uppercase(),
-            color = fgColor,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = (size.value * 0.44f).sp,
-        )
+    if (portraitRes != null) {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(ringColor.copy(alpha = 0.25f))
+                .border(1.5.dp, ringColor.copy(alpha = 0.78f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(id = portraitRes),
+                contentDescription = "$name portrait",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape),
+            )
+        }
+    } else {
+        val bgColor = accentHex?.let {
+            runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
+        } ?: glass.medallionBg
+        val fgColor = if (accentHex != null) Color.White else Color(0xFF0D2118)
+
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(bgColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = name.take(1).uppercase(),
+                color = fgColor,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = (size.value * 0.44f).sp,
+            )
+        }
     }
 }
 
