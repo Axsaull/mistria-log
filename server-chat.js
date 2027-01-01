@@ -8,7 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const CHAT_MODEL = 'gemini-helium';
-const CHAT_MODELS = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+const CHAT_MODELS = ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
 const DATA_PATH = path.join(__dirname, 'server-data', 'mistria_data.json');
 
 function isTransientOverloadError(err) {
@@ -18,11 +18,15 @@ function isTransientOverloadError(err) {
     status === 503 ||
     status === 429 ||
     status === 500 ||
+    status === 504 ||
     text.includes('503') ||
     text.includes('service_unavailable') ||
     text.includes('high demand') ||
     text.includes('overloaded') ||
-    text.includes('temporarily unavailable')
+    text.includes('temporarily unavailable') ||
+    text.includes('timeout') ||
+    text.includes('timed out') ||
+    text.includes('aborted')
   );
 }
 
@@ -680,7 +684,20 @@ export function registerChatRoutes(app) {
 
       const data = loadCatalog();
       const systemInstruction = buildSystemInstruction(saveContext);
-      const ai = new GoogleGenAI({ apiKey });
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { timeout: 22_000 },
+      });
+
+      // Keep SSE connection alive across any model fallback or tool-call pause
+      res.write(': connected\n\n');
+      if (typeof res.flush === 'function') res.flush();
+      const keepaliveTimer = setInterval(() => {
+        if (!res.writableEnded) {
+          res.write(': ping\n\n');
+          if (typeof res.flush === 'function') res.flush();
+        }
+      }, 8_000);
 
       let nextInput;
       if (imageBase64) {
@@ -724,10 +741,12 @@ export function registerChatRoutes(app) {
         let lastErr = null;
         for (let i = 0; i < candidates.length; i++) {
           const candidate = candidates[i];
+          const thinkingLevel = candidate.includes('flash-lite') ? 'minimal' : 'low';
           const body = {
             model: candidate,
             system_instruction: systemInstruction,
             tools: MISTRIA_TOOLS,
+            generation_config: { thinking_level: thinkingLevel },
             input: inputPayload,
             stream: true,
           };
@@ -759,10 +778,10 @@ export function registerChatRoutes(app) {
               }
             }
             console.warn(
-              `[Caldarus fallback] ${candidate} overloaded (503), trying next model...`
+              `[Caldarus fallback] ${candidate} overloaded/timed out, trying next model...`
             );
             if (i < candidates.length - 1) {
-              await new Promise((r) => setTimeout(r, 350));
+              await new Promise((r) => setTimeout(r, 250));
             }
           }
         }
@@ -896,6 +915,7 @@ export function registerChatRoutes(app) {
           err?.message || 'Unable to reach Gemini right now. Please try again.';
         writeSse(res, 'error', { message: msg });
       } finally {
+        clearInterval(keepaliveTimer);
         res.end();
       }
     }
