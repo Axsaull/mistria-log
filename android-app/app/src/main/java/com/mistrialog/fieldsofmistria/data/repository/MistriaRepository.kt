@@ -40,6 +40,7 @@ class MistriaRepository(
 
     val themeMode: Flow<ThemeMode> = prefs.themeMode
     val activeSaveId: Flow<Long?> = prefs.activeSaveId
+    val geminiApiKey: Flow<String> = prefs.geminiApiKey
     val allSaves: Flow<List<FarmSaveEntity>> = farmSaveDao.observeAllSaves()
 
     fun observeGoals(saveId: Long): Flow<List<CustomGoalEntity>> =
@@ -75,6 +76,8 @@ class MistriaRepository(
     suspend fun setThemeMode(mode: ThemeMode) = prefs.setThemeMode(mode)
 
     suspend fun selectSave(saveId: Long) = prefs.setActiveSaveId(saveId)
+
+    suspend fun setGeminiApiKey(apiKey: String) = prefs.setGeminiApiKey(apiKey)
 
     suspend fun createSave(farmName: String, farmerName: String): Long =
         withContext(Dispatchers.IO) {

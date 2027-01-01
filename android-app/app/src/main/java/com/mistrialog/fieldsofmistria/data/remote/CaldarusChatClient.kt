@@ -143,6 +143,7 @@ object CaldarusChatClient {
         imageBase64: String?,
         previousInteractionId: String?,
         saveContext: JsonObject,
+        apiKey: String = "",
     ): Flow<ChatStreamEvent> = flow {
         val body = buildJsonObject {
             put("message", message)
@@ -166,6 +167,9 @@ object CaldarusChatClient {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "text/event-stream")
+                if (apiKey.isNotBlank()) {
+                    setRequestProperty("X-Gemini-Api-Key", apiKey.trim())
+                }
             }
 
             conn.outputStream.use { os ->

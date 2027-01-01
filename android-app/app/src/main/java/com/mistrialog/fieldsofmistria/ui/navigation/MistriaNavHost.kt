@@ -90,6 +90,8 @@ fun MistriaAppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: MistriaTab.HOME.route
     val chatState by viewModel.chatState.collectAsStateWithLifecycle()
+    val geminiApiKey by viewModel.geminiApiKey.collectAsStateWithLifecycle()
+    val hasGeminiKey = geminiApiKey.isNotBlank()
 
     // Hoisted scroll states so switching tabs is instant & preserves exact scroll position
     val homeListState = rememberLazyListState()
@@ -210,9 +212,11 @@ fun MistriaAppShell(
                         uiState = uiState,
                         listState = assistantListState,
                         bottomPadding = innerPadding.calculateBottomPadding(),
+                        hasGeminiKey = hasGeminiKey,
                         onSetThemeMode = viewModel::setThemeMode,
                         onOpenSaveManager = { showSaveSheet = true },
                         onOpenCaldarusChat = { showChatSheet = true },
+                        onSaveGeminiKey = viewModel::saveGeminiApiKey,
                     )
                 }
             }
@@ -244,6 +248,8 @@ fun MistriaAppShell(
                 farmName = uiState.activeSave.farmName,
                 dateLabel = "${uiState.activeSave.season} ${uiState.activeSave.day}, Year ${uiState.activeSave.year}",
                 chatState = chatState,
+                hasApiKey = hasGeminiKey,
+                onSaveApiKey = viewModel::saveGeminiApiKey,
                 onDismiss = { showChatSheet = false },
                 onSendMessage = viewModel::sendCaldarusMessage,
                 onClearChat = viewModel::clearCaldarusChat,

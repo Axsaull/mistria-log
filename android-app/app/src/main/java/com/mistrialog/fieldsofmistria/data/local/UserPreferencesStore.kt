@@ -19,6 +19,7 @@ class UserPreferencesStore(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACTIVE_SAVE_ID = longPreferencesKey("active_save_id")
+        val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
     }
 
     val themeMode: Flow<ThemeMode> = context.mistriaDataStore.data.map { prefs ->
@@ -33,6 +34,10 @@ class UserPreferencesStore(private val context: Context) {
         prefs[Keys.ACTIVE_SAVE_ID]
     }
 
+    val geminiApiKey: Flow<String> = context.mistriaDataStore.data.map { prefs ->
+        prefs[Keys.GEMINI_API_KEY].orEmpty()
+    }
+
     suspend fun setThemeMode(mode: ThemeMode) {
         context.mistriaDataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = mode.name
@@ -42,6 +47,17 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun setActiveSaveId(saveId: Long) {
         context.mistriaDataStore.edit { prefs ->
             prefs[Keys.ACTIVE_SAVE_ID] = saveId
+        }
+    }
+
+    suspend fun setGeminiApiKey(apiKey: String) {
+        context.mistriaDataStore.edit { prefs ->
+            val trimmed = apiKey.trim()
+            if (trimmed.isEmpty()) {
+                prefs.remove(Keys.GEMINI_API_KEY)
+            } else {
+                prefs[Keys.GEMINI_API_KEY] = trimmed
+            }
         }
     }
 }

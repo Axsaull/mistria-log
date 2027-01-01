@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,14 +57,22 @@ fun AssistantScreen(
     uiState: MistriaUiState,
     listState: LazyListState,
     bottomPadding: Dp,
+    hasGeminiKey: Boolean,
     onSetThemeMode: (ThemeMode) -> Unit,
     onOpenSaveManager: () -> Unit,
     onOpenCaldarusChat: () -> Unit,
+    onSaveGeminiKey: (String) -> Unit,
 ) {
     val save = uiState.activeSave
     val rank = uiState.townRank
     val scheme = MaterialTheme.colorScheme
     val glass = LocalMistriaGlass.current
+    var showKeyDialog by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    var keyDraft by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf("")
+    }
 
     LazyColumn(
         state = listState,
@@ -79,7 +88,7 @@ fun AssistantScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "asst_header", contentType = "header") {
-            SectionHeader(title = "Mistria Assistant", trailing = "Native v2.2.0")
+            SectionHeader(title = "Mistria Assistant", trailing = "Native v2.2.1")
         }
 
         // Ask Caldarus (Gemini AI) Hero Card
@@ -89,36 +98,62 @@ fun AssistantScreen(
                 cornerRadius = 24.dp,
                 onClick = onOpenCaldarusChat,
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    VillagerAvatarBadge(
-                        name = "Caldarus",
-                        villagerId = "caldarus",
-                        accentHex = "#2ea86f",
-                        size = 54.dp,
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Text(
-                            text = "✨ Ask Caldarus",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
+                        VillagerAvatarBadge(
+                            name = "Caldarus",
+                            villagerId = "caldarus",
+                            accentHex = "#2ea86f",
+                            size = 54.dp,
                         )
-                        Text(
-                            text = "Save-aware Gemini chat, hands-free checklist logging, gift matching & screen scanning.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "✨ Ask Caldarus",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = scheme.onSurface,
+                            )
+                            Text(
+                                text = "Save-aware Gemini chat, hands-free checklist logging, gift matching & screen scanning.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    FilledTonalButton(onClick = onOpenCaldarusChat) {
-                        Text("Chat")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (hasGeminiKey) glass.glassCompleteBg else scheme.tertiaryContainer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .clickable { showKeyDialog = true },
+                        ) {
+                            Text(
+                                text = if (hasGeminiKey) "🔑 Key saved on device ✓" else "🔑 Tap to add Gemini API Key",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (hasGeminiKey) glass.glassCompleteFg else scheme.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                        FilledTonalButton(onClick = onOpenCaldarusChat) {
+                            Text("Chat")
+                        }
                     }
                 }
             }
@@ -311,7 +346,7 @@ fun AssistantScreen(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Mistria Log v2.2.0 Native",
+                            text = "Mistria Log v2.2.1 Native",
                             style = MaterialTheme.typography.titleMedium,
                             color = scheme.onSurface,
                         )
@@ -333,6 +368,66 @@ fun AssistantScreen(
                 }
             }
         }
+    }
+
+    if (showKeyDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showKeyDialog = false },
+            containerColor = scheme.surfaceContainerHigh,
+            title = {
+                Text(if (hasGeminiKey) "Update Gemini API Key" else "Add Gemini API Key")
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Saved locally on your device in DataStore (never stored on Cloud Run). Create or manage your key at aistudio.google.com/apikey.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = keyDraft,
+                        onValueChange = { keyDraft = it },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(14.dp),
+                        placeholder = { Text("Paste Gemini API key…") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        if (keyDraft.isNotBlank()) {
+                            onSaveGeminiKey(keyDraft.trim())
+                            keyDraft = ""
+                            showKeyDialog = false
+                        }
+                    },
+                    enabled = keyDraft.isNotBlank(),
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (hasGeminiKey) {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                onSaveGeminiKey("")
+                                keyDraft = ""
+                                showKeyDialog = false
+                            }
+                        ) {
+                            Text("Clear", color = scheme.error)
+                        }
+                    }
+                    androidx.compose.material3.TextButton(onClick = { showKeyDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            },
+        )
     }
 }
 

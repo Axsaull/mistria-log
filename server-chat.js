@@ -542,18 +542,27 @@ export function registerChatRoutes(app) {
   loadCatalog();
 
   app.get('/api/chat/status', (_req, res) => {
-    const configured = Boolean(
+    const serverKeyConfigured = Boolean(
       process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
     );
-    res.status(200).json({ configured, model: CHAT_MODEL });
+    res.status(200).json({
+      configured: true,
+      mode: serverKeyConfigured ? 'server' : 'byok',
+      serverKeyConfigured,
+      model: CHAT_MODEL,
+    });
   });
 
   app.post(
     '/api/chat',
     express.json({ limit: '8mb' }),
     async (req, res) => {
+      const headerKey = String(req.header('x-gemini-api-key') || '').trim();
       const apiKey =
-        process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+        headerKey ||
+        process.env.GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        '';
 
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -564,7 +573,7 @@ export function registerChatRoutes(app) {
       if (!apiKey) {
         writeSse(res, 'error', {
           message:
-            'Gemini API key is not configured on the Cloud Run server yet.',
+            'Please add your Gemini API key in Ask Caldarus or Assistant settings first.',
         });
         res.end();
         return;

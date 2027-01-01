@@ -321,6 +321,18 @@ class MistriaViewModel(
         }
     }
 
+    val geminiApiKey: StateFlow<String> = repository.geminiApiKey.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = "",
+    )
+
+    fun saveGeminiApiKey(apiKey: String) {
+        viewModelScope.launch {
+            repository.setGeminiApiKey(apiKey)
+        }
+    }
+
     private val _chatState = MutableStateFlow(CaldarusChatUiState())
     val chatState: StateFlow<CaldarusChatUiState> = _chatState.asStateFlow()
     private var nextChatMsgId = 1L
@@ -347,6 +359,7 @@ class MistriaViewModel(
         val userMsgId = nextChatMsgId++
         val assistantMsgId = nextChatMsgId++
         val prevId = _chatState.value.previousInteractionId
+        val activeApiKey = geminiApiKey.value
 
         val displayUserText = trimmed.ifEmpty { "Scan this screen photo against my save" }
         _chatState.update { state ->
@@ -374,6 +387,7 @@ class MistriaViewModel(
                 imageBase64 = image?.base64Jpeg,
                 previousInteractionId = prevId,
                 saveContext = saveContext,
+                apiKey = activeApiKey,
             ).collect { event ->
                 when (event) {
                     is ChatStreamEvent.TextDelta -> {

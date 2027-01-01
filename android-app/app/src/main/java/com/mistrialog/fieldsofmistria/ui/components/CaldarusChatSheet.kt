@@ -37,14 +37,17 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -68,6 +71,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -109,6 +113,8 @@ fun CaldarusChatSheet(
     farmName: String,
     dateLabel: String,
     chatState: CaldarusChatUiState,
+    hasApiKey: Boolean,
+    onSaveApiKey: (String) -> Unit,
     onDismiss: () -> Unit,
     onSendMessage: (String, PreparedChatImage?) -> Unit,
     onClearChat: () -> Unit,
@@ -124,6 +130,8 @@ fun CaldarusChatSheet(
     var inputText by rememberSaveable { mutableStateOf("") }
     var stagedImage by remember { mutableStateOf<PreparedChatImage?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var showKeyEditor by rememberSaveable { mutableStateOf(false) }
+    var keyDraft by rememberSaveable { mutableStateOf("") }
 
     fun subtleTick() {
         val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -168,7 +176,7 @@ fun CaldarusChatSheet(
     }
 
     fun submitCurrent() {
-        if (chatState.isStreaming) return
+        if (chatState.isStreaming || !hasApiKey) return
         val text = inputText.trim()
         val img = stagedImage
         if (text.isEmpty() && img == null) return
@@ -240,6 +248,13 @@ fun CaldarusChatSheet(
                         color = scheme.onSurfaceVariant,
                     )
                 }
+                IconButton(onClick = { showKeyEditor = !showKeyEditor }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = "Manage Gemini API key",
+                        tint = if (hasApiKey) scheme.primary else scheme.tertiary,
+                    )
+                }
                 if (chatState.messages.isNotEmpty()) {
                     IconButton(onClick = onClearChat) {
                         Icon(
@@ -255,6 +270,71 @@ fun CaldarusChatSheet(
                         contentDescription = "Close chat",
                         tint = scheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            // Inline API key setup card when missing or when user taps the Key icon
+            if (!hasApiKey || showKeyEditor) {
+                GlassCard(
+                    elevated = true,
+                    cornerRadius = 18.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = if (hasApiKey) "Update Gemini API Key" else "Connect Your Gemini API Key",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = scheme.onSurface,
+                        )
+                        Text(
+                            text = "Stored only on your phone (local DataStore) and sent over HTTPS per chat request. Get a free key at aistudio.google.com/apikey.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = keyDraft,
+                            onValueChange = { keyDraft = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            shape = RoundedCornerShape(14.dp),
+                            placeholder = { Text("Paste Gemini API key…") },
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (hasApiKey) {
+                                OutlinedButton(
+                                    onClick = {
+                                        onSaveApiKey("")
+                                        keyDraft = ""
+                                        showKeyEditor = false
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Clear Key")
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    if (keyDraft.isNotBlank()) {
+                                        subtleTick()
+                                        onSaveApiKey(keyDraft.trim())
+                                        keyDraft = ""
+                                        showKeyEditor = false
+                                    }
+                                },
+                                enabled = keyDraft.isNotBlank(),
+                                modifier = Modifier.weight(1.4f),
+                            ) {
+                                Text("Save Key")
+                            }
+                        }
+                    }
                 }
             }
 
@@ -307,8 +387,12 @@ fun CaldarusChatSheet(
                                             modifier = Modifier
                                                 .clip(CircleShape)
                                                 .clickable {
-                                                    subtleTick()
-                                                    onSendMessage(starter.prompt, null)
+                                                    if (hasApiKey) {
+                                                        subtleTick()
+                                                        onSendMessage(starter.prompt, null)
+                                                    } else {
+                                                        showKeyEditor = true
+                                                    }
                                                 },
                                         ) {
                                             Text(
