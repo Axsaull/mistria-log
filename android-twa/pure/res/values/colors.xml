@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="surface_bg">#EDF6F1</color>
-    <color name="nav_bar_bg">#E7F3EC</color>
+    <color name="nav_bar_bg">#EDF6F1</color>
     <color name="ic_launcher_bg">#0C1E18</color>
 </resources>

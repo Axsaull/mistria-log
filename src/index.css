@@ -91,9 +91,12 @@
   --atmosphere-img: url('/mistria-atmosphere-light.jpg');
   --atmosphere-veil-base: linear-gradient(
     180deg,
-    rgba(237, 246, 241, 0.56) 0%,
-    rgba(237, 246, 241, 0.36) 44%,
-    rgba(227, 242, 234, 0.68) 100%
+    rgba(237, 246, 241, 1) 0%,
+    rgba(237, 246, 241, 0.78) 6%,
+    rgba(237, 246, 241, 0.36) 18%,
+    rgba(237, 246, 241, 0.34) 76%,
+    rgba(237, 246, 241, 0.82) 92%,
+    rgba(237, 246, 241, 1) 100%
   );
   --season-glow: radial-gradient(
     circle at 16% 12%,
@@ -207,9 +210,12 @@
   --atmosphere-img: url('/mistria-atmosphere-dark.jpg');
   --atmosphere-veil-base: linear-gradient(
     180deg,
-    rgba(10, 23, 19, 0.44) 0%,
-    rgba(10, 23, 19, 0.36) 45%,
-    rgba(6, 16, 13, 0.68) 100%
+    rgba(10, 23, 19, 1) 0%,
+    rgba(10, 23, 19, 0.76) 6%,
+    rgba(10, 23, 19, 0.34) 18%,
+    rgba(10, 23, 19, 0.38) 76%,
+    rgba(10, 23, 19, 0.84) 92%,
+    rgba(10, 23, 19, 1) 100%
   );
   --season-glow: radial-gradient(
     circle at 18% 12%,
@@ -311,9 +317,12 @@
     --atmosphere-img: url('/mistria-atmosphere-dark.jpg');
     --atmosphere-veil-base: linear-gradient(
       180deg,
-      rgba(10, 23, 19, 0.44) 0%,
-      rgba(10, 23, 19, 0.36) 45%,
-      rgba(6, 16, 13, 0.68) 100%
+      rgba(10, 23, 19, 1) 0%,
+      rgba(10, 23, 19, 0.76) 6%,
+      rgba(10, 23, 19, 0.34) 18%,
+      rgba(10, 23, 19, 0.38) 76%,
+      rgba(10, 23, 19, 0.84) 92%,
+      rgba(10, 23, 19, 1) 100%
     );
     --md-sys-color-primary: #7be3a8;
     --md-sys-color-on-primary: #042415;
@@ -638,7 +647,7 @@ button {
 .atmosphere-veil {
   position: absolute;
   inset: 0;
-  background-image: var(--season-glow), var(--atmosphere-veil-base);
+  background-image: var(--atmosphere-veil-base), var(--season-glow);
 }
 
 .atmosphere-grain {
@@ -2393,7 +2402,8 @@ dialog.glass-dialog[open]:where(:not([data-closing]))::backdrop {
     font-size: 0.72rem;
   }
   .screen-container {
-    padding: var(--sp-4) var(--sp-4) 168px;
+    padding: calc(var(--sp-4) + env(safe-area-inset-top, 0px)) var(--sp-4)
+      calc(168px + env(safe-area-inset-bottom, 0px));
     gap: var(--sp-5);
   }
   .home-header {

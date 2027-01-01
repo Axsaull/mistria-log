@@ -61,13 +61,13 @@ public class LauncherActivity extends Activity {
 
     // Caldarus Emerald & Moonstone Light (Sunlit Mistria Meadow)
     private static final int LIGHT_TOOLBAR = 0xFFEDF6F1;
-    private static final int LIGHT_NAV_BAR = 0xFFE7F3EC;
-    private static final int LIGHT_NAV_DIVIDER = 0xFFB7D1C3;
+    private static final int LIGHT_NAV_BAR = 0xFFEDF6F1;
+    private static final int LIGHT_NAV_DIVIDER = 0x00000000;
 
     // Caldarus Emerald & Moonstone Dark (Caldarus Grove)
     private static final int DARK_TOOLBAR = 0xFF0A1713;
-    private static final int DARK_NAV_BAR = 0xFF0E2019;
-    private static final int DARK_NAV_DIVIDER = 0xFF2B4539;
+    private static final int DARK_NAV_BAR = 0xFF0A1713;
+    private static final int DARK_NAV_DIVIDER = 0x00000000;
 
     private static final int TRANSACTION_WARMUP = IBinder.FIRST_CALL_TRANSACTION + 1;
     private static final int TRANSACTION_NEW_SESSION = IBinder.FIRST_CALL_TRANSACTION + 2;
@@ -106,6 +106,12 @@ public class LauncherActivity extends Activity {
         boolean dark = isNightMode();
         getWindow().setStatusBarColor(dark ? DARK_TOOLBAR : LIGHT_TOOLBAR);
         getWindow().setNavigationBarColor(dark ? DARK_NAV_BAR : LIGHT_NAV_BAR);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            getWindow().setNavigationBarDividerColor(0x00000000);
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
     }
 
     @Override
