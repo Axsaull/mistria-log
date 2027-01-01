@@ -54,11 +54,7 @@ self.addEventListener('install', (event) => {
           PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' }))
         )
       )
-      .then(() => {
-        if (!self.registration.active) {
-          return self.skipWaiting();
-        }
-      })
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -130,12 +126,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first for SPA navigations so new deployments appear immediately while preserving offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = (await cache.match('/index.html')) || (await cache.match('/'));
-        if (cached) return cached;
-        return fetch(request);
+        try {
+          const fresh = await fetch(request);
+          if (fresh && fresh.ok && fresh.type === 'basic') {
+            cache.put('/index.html', fresh.clone());
+          }
+          return fresh;
+        } catch {
+          const cached = (await cache.match('/index.html')) || (await cache.match('/'));
+          return cached || new Response('Offline', { status: 503 });
+        }
       })
     );
     return;
