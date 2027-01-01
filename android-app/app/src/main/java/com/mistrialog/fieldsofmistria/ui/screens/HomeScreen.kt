@@ -1,17 +1,15 @@
 package com.mistrialog.fieldsofmistria.ui.screens
 
-import androidx.compose.animation.AnimatedContent
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +27,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,24 +54,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.mistrialog.fieldsofmistria.data.local.CustomGoalEntity
 import com.mistrialog.fieldsofmistria.data.model.FestivalData
 import com.mistrialog.fieldsofmistria.data.model.MistriaConstants
@@ -81,6 +89,41 @@ import com.mistrialog.fieldsofmistria.ui.components.SpringHeartsRow
 import com.mistrialog.fieldsofmistria.ui.components.VillagerAvatarBadge
 import com.mistrialog.fieldsofmistria.ui.theme.LocalMistriaGlass
 import com.mistrialog.fieldsofmistria.ui.viewmodel.MistriaUiState
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
+
+private const val DAYS_PER_SEASON = 28
+private const val DAYS_PER_YEAR = DAYS_PER_SEASON * 4
+private const val MAX_YEAR = 99
+private const val TOTAL_CALENDAR_DAYS = MAX_YEAR * DAYS_PER_YEAR
+
+private fun toDayIndex(year: Int, season: String, day: Int): Int {
+    val seasonIdx = MistriaConstants.SEASONS.indexOf(season).coerceAtLeast(0)
+    val clampedYear = year.coerceIn(1, MAX_YEAR)
+    val clampedDay = day.coerceIn(1, DAYS_PER_SEASON)
+    return ((clampedYear - 1) * DAYS_PER_YEAR + seasonIdx * DAYS_PER_SEASON + (clampedDay - 1))
+        .coerceIn(0, TOTAL_CALENDAR_DAYS - 1)
+}
+
+private fun fromDayIndex(index: Int): Triple<Int, String, Int> {
+    val clamped = index.coerceIn(0, TOTAL_CALENDAR_DAYS - 1)
+    val year = (clamped / DAYS_PER_YEAR) + 1
+    val rem = clamped % DAYS_PER_YEAR
+    val seasonIdx = rem / DAYS_PER_SEASON
+    val day = (rem % DAYS_PER_SEASON) + 1
+    return Triple(year, MistriaConstants.SEASONS[seasonIdx], day)
+}
+
+private fun performSubtleDayHaptic(view: View) {
+    val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
+    } else {
+        HapticFeedbackConstants.CLOCK_TICK
+    }
+    view.performHapticFeedback(constant)
+}
 
 private data class WeeklyEventItem(
     val id: String,
@@ -99,9 +142,9 @@ private data class SeasonalSealEntry(
 @Composable
 fun HomeScreen(
     uiState: MistriaUiState,
-    listState: LazyListState,
+    @Suppress("UNUSED_PARAMETER") listState: LazyListState,
     bottomPadding: Dp,
-    onStepDay: (Int) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onStepDay: (Int) -> Unit,
     onUpdateDate: (Int, String, Int) -> Unit,
     onOpenSaveManager: () -> Unit,
     onToggleSealItem: (String) -> Unit,
@@ -112,25 +155,214 @@ fun HomeScreen(
     val save = uiState.activeSave
     val catalog = uiState.catalog
     val scheme = MaterialTheme.colorScheme
-    val glass = LocalMistriaGlass.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
 
     var showCalendarDialog by rememberSaveable { mutableStateOf(false) }
     var selectedVillagerId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val weekday = remember(save.day) { MistriaConstants.dayOfWeek(save.day) }
+    val saveDayIndex = remember(save.year, save.season, save.day) {
+        toDayIndex(save.year, save.season, save.day)
+    }
+    val latestSaveDayIndex by rememberUpdatedState(saveDayIndex)
+    val latestOnUpdateDate by rememberUpdatedState(onUpdateDate)
 
-    val todaysBirthdays by remember(catalog.villagers, save.season, save.day) {
+    val pagerState = rememberPagerState(
+        initialPage = saveDayIndex,
+        pageCount = { TOTAL_CALENDAR_DAYS },
+    )
+
+    // Keep pager aligned when loading from Room, switching farm saves, or picking a date in Calendar
+    LaunchedEffect(save.id, saveDayIndex) {
+        if (pagerState.settledPage != saveDayIndex && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(saveDayIndex)
+        }
+    }
+
+    // Subtle crisp haptic tick right as a swipe or button animation crosses into the new day
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect {
+                if (pagerState.isScrollInProgress) {
+                    performSubtleDayHaptic(view)
+                }
+            }
+    }
+
+    // Persist settled day back to Room SQLite
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { settled ->
+                if (settled != latestSaveDayIndex) {
+                    val (year, season, day) = fromDayIndex(settled)
+                    latestOnUpdateDate(year, season, day)
+                }
+            }
+    }
+
+    val bouncySpring = remember {
+        spring<Float>(
+            dampingRatio = 0.66f,
+            stiffness = Spring.StiffnessMediumLow,
+        )
+    }
+
+    val flingBehavior = PagerDefaults.flingBehavior(
+        state = pagerState,
+        pagerSnapDistance = PagerSnapDistance.atMost(1),
+        snapPositionalThreshold = 0.28f,
+        snapAnimationSpec = bouncySpring,
+    )
+
+    fun animateToOffset(delta: Int) {
+        val target = (pagerState.currentPage + delta).coerceIn(0, TOTAL_CALENDAR_DAYS - 1)
+        if (target == pagerState.currentPage) return
+        scope.launch {
+            pagerState.animateScrollToPage(
+                page = target,
+                animationSpec = bouncySpring,
+            )
+        }
+    }
+
+    HorizontalPager(
+        state = pagerState,
+        beyondViewportPageCount = 1,
+        flingBehavior = flingBehavior,
+        key = { it },
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) { page ->
+        val (pageYear, pageSeason, pageDay) = remember(page) { fromDayIndex(page) }
+        val pageListState = rememberLazyListState()
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val pageOffset =
+                        (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                    val absOffset = pageOffset.absoluteValue.coerceIn(0f, 1f)
+                    val scale = lerp(1f, 0.955f, absOffset)
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = lerp(1f, 0.78f, absOffset)
+                    translationX = pageOffset * size.width * 0.04f
+                },
+        ) {
+            HomeDayPage(
+                uiState = uiState,
+                pageYear = pageYear,
+                pageSeason = pageSeason,
+                pageDay = pageDay,
+                isCurrentSavedDay = page == saveDayIndex,
+                listState = pageListState,
+                bottomPadding = bottomPadding,
+                onPrevDay = { animateToOffset(-1) },
+                onNextDay = { animateToOffset(1) },
+                onOpenCalendar = { showCalendarDialog = true },
+                onOpenSaveManager = onOpenSaveManager,
+                onSelectVillager = { selectedVillagerId = it },
+                onToggleSealItem = onToggleSealItem,
+                onToggleGoal = onToggleGoal,
+                onToggleDailyGift = onToggleDailyGift,
+            )
+        }
+    }
+
+    // Interactive 28-Day Season Calendar Dialog
+    if (showCalendarDialog) {
+        val (curYear, curSeason, curDay) = remember(pagerState.currentPage) {
+            fromDayIndex(pagerState.currentPage)
+        }
+        MistriaCalendarDialog(
+            initialYear = curYear,
+            initialSeason = curSeason,
+            selectedDay = curDay,
+            villagers = catalog.villagers,
+            festivals = catalog.festivals,
+            onDismiss = { showCalendarDialog = false },
+            onSelectDate = { year, season, day ->
+                val targetIndex = toDayIndex(year, season, day)
+                performSubtleDayHaptic(view)
+                onUpdateDate(year, season, day)
+                scope.launch {
+                    if ((targetIndex - pagerState.currentPage).absoluteValue <= 2) {
+                        pagerState.animateScrollToPage(targetIndex, animationSpec = bouncySpring)
+                    } else {
+                        pagerState.scrollToPage(targetIndex)
+                    }
+                }
+                showCalendarDialog = false
+            },
+        )
+    }
+
+    // Villager Detail Bottom Sheet
+    val selectedVillager = remember(selectedVillagerId, catalog.villagers) {
+        catalog.villagers.firstOrNull { it.id == selectedVillagerId }
+    }
+    if (selectedVillager != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val hearts = save.villagerHearts[selectedVillager.id] ?: 0
+        val gifted = selectedVillager.id in save.villagerGiftedToday
+        ModalBottomSheet(
+            onDismissRequest = { selectedVillagerId = null },
+            sheetState = sheetState,
+            containerColor = scheme.surfaceContainerHigh,
+        ) {
+            VillagerQuickDetailSheet(
+                villager = selectedVillager,
+                hearts = hearts,
+                giftedToday = gifted,
+                onSetHearts = { onSetHearts(selectedVillager.id, it) },
+                onToggleGift = { onToggleDailyGift(selectedVillager.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeDayPage(
+    uiState: MistriaUiState,
+    pageYear: Int,
+    pageSeason: String,
+    pageDay: Int,
+    isCurrentSavedDay: Boolean,
+    listState: LazyListState,
+    bottomPadding: Dp,
+    onPrevDay: () -> Unit,
+    onNextDay: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenSaveManager: () -> Unit,
+    onSelectVillager: (String) -> Unit,
+    onToggleSealItem: (String) -> Unit,
+    onToggleGoal: (CustomGoalEntity) -> Unit,
+    onToggleDailyGift: (String) -> Unit,
+) {
+    val save = uiState.activeSave
+    val catalog = uiState.catalog
+    val scheme = MaterialTheme.colorScheme
+    val glass = LocalMistriaGlass.current
+
+    val weekday = remember(pageDay) { MistriaConstants.dayOfWeek(pageDay) }
+
+    val todaysBirthdays by remember(catalog.villagers, pageSeason, pageDay) {
         derivedStateOf {
             catalog.villagers.filter {
-                it.birthdaySeason == save.season && it.birthdayDay == save.day
+                it.birthdaySeason == pageSeason && it.birthdayDay == pageDay
             }
         }
     }
 
-    val upcomingBirthdays by remember(catalog.villagers, save.season, save.day) {
+    val upcomingBirthdays by remember(catalog.villagers, pageSeason, pageDay) {
         derivedStateOf {
             catalog.villagers
-                .filter { it.birthdaySeason == save.season && it.birthdayDay in (save.day + 1)..(save.day + 7) }
+                .filter { it.birthdaySeason == pageSeason && it.birthdayDay in (pageDay + 1)..(pageDay + 7) }
                 .sortedBy { it.birthdayDay }
         }
     }
@@ -191,30 +423,30 @@ fun HomeScreen(
         }
     }
 
-    val seasonFestivals by remember(catalog.festivals, save.season, save.day) {
+    val seasonFestivals by remember(catalog.festivals, pageSeason, pageDay) {
         derivedStateOf {
-            catalog.festivals.filter { it.season == save.season }.sortedBy { it.day }
+            catalog.festivals.filter { it.season == pageSeason }.sortedBy { it.day }
         }
     }
 
-    val activeGoals by remember(uiState.goals, save.season) {
+    val activeGoals by remember(uiState.goals, pageSeason) {
         derivedStateOf {
             uiState.goals
-                .filter { !it.done && (it.season == save.season || it.season == "Any") }
+                .filter { !it.done && (it.season == pageSeason || it.season == "Any") }
                 .take(5)
         }
     }
 
-    val seasonalCrops by remember(catalog.crops, save.season) {
+    val seasonalCrops by remember(catalog.crops, pageSeason) {
         derivedStateOf {
             catalog.crops
-                .filter { it.season == save.season }
+                .filter { it.season == pageSeason }
                 .sortedByDescending { it.sellPrice - it.seedCost }
                 .take(4)
         }
     }
 
-    val seasonalSealItems by remember(catalog.sealGroups, save.season, save.completedSeals) {
+    val seasonalSealItems by remember(catalog.sealGroups, pageSeason, save.completedSeals) {
         derivedStateOf {
             catalog.sealGroups
                 .flatMap { group ->
@@ -223,20 +455,16 @@ fun HomeScreen(
                     }
                 }
                 .filter { entry ->
-                    (save.season in entry.item.seasons || "Any" in entry.item.seasons) &&
+                    (pageSeason in entry.item.seasons || "Any" in entry.item.seasons) &&
                         entry.item.id !in save.completedSeals
                 }
                 .take(6)
         }
     }
 
-    var dragAccumulated by remember { mutableFloatStateOf(0f) }
-
     LazyColumn(
         state = listState,
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
@@ -245,25 +473,11 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Floating Daily Header Card with swipe day navigation
+        // Floating Daily Header Card
         item(key = "home_daily_header", contentType = "daily_header") {
             GlassCard(
                 elevated = true,
                 cornerRadius = 24.dp,
-                modifier = Modifier.pointerInput(save.day, save.season, save.year) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragAccumulated = 0f },
-                        onHorizontalDrag = { _, dragAmount -> dragAccumulated += dragAmount },
-                        onDragEnd = {
-                            if (dragAccumulated > 90f) {
-                                onStepDay(-1)
-                            } else if (dragAccumulated < -90f) {
-                                onStepDay(1)
-                            }
-                            dragAccumulated = 0f
-                        },
-                    )
-                },
             ) {
                 Column(
                     modifier = Modifier
@@ -294,22 +508,16 @@ fun HomeScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(14.dp))
-                                .clickable { showCalendarDialog = true }
+                                .clickable(onClick = onOpenCalendar)
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                         ) {
-                            AnimatedContent(
-                                targetState = "${save.season} ${save.day}, Year ${save.year}",
-                                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                                label = "dateTitle",
-                            ) { dateLabel ->
-                                Text(
-                                    text = dateLabel,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = scheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Text(
+                                text = "$pageSeason $pageDay, Year $pageYear",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -336,10 +544,10 @@ fun HomeScreen(
                             }
                         }
 
-                        // Prev / Next day buttons
+                        // Prev / Next day buttons (trigger the same bouncy pager slide + haptic)
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             IconButton(
-                                onClick = { onStepDay(-1) },
+                                onClick = onPrevDay,
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
@@ -352,7 +560,7 @@ fun HomeScreen(
                                 )
                             }
                             IconButton(
-                                onClick = { onStepDay(1) },
+                                onClick = onNextDay,
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
@@ -374,7 +582,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Swipe header to step days • Tap date for 28-day calendar",
+                            text = "Swipe anywhere to change days • Tap date for calendar",
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
                         )
@@ -384,7 +592,7 @@ fun HomeScreen(
                             tint = scheme.primary,
                             modifier = Modifier
                                 .size(16.dp)
-                                .clickable { showCalendarDialog = true },
+                                .clickable(onClick = onOpenCalendar),
                         )
                     }
                 }
@@ -405,12 +613,12 @@ fun HomeScreen(
                 key = { "bday_today_${it.id}" },
                 contentType = { "birthday_today" },
             ) { villager ->
-                val gifted = villager.id in save.villagerGiftedToday
+                val gifted = isCurrentSavedDay && (villager.id in save.villagerGiftedToday)
                 val hearts = save.villagerHearts[villager.id] ?: 0
                 GlassCard(
                     elevated = true,
                     completed = gifted,
-                    onClick = { selectedVillagerId = villager.id },
+                    onClick = { onSelectVillager(villager.id) },
                 ) {
                     Row(
                         modifier = Modifier
@@ -476,12 +684,12 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         upcomingBirthdays.take(4).forEach { villager ->
-                            val daysAway = villager.birthdayDay - save.day
+                            val daysAway = villager.birthdayDay - pageDay
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable { selectedVillagerId = villager.id }
+                                    .clickable { onSelectVillager(villager.id) }
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -525,7 +733,7 @@ fun HomeScreen(
             item(key = "home_no_birthdays", contentType = "empty_card") {
                 GlassCard {
                     Text(
-                        text = "No more birthdays left in ${save.season}. Check the calendar to prep gifts for next season!",
+                        text = "No more birthdays left in $pageSeason. Check the calendar to prep gifts for next season!",
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(14.dp),
@@ -599,19 +807,19 @@ fun HomeScreen(
         // Festivals & Prep Window
         if (seasonFestivals.isNotEmpty()) {
             item(key = "home_festivals_header", contentType = "section_header") {
-                SectionHeader(title = "${save.season} Festival", trailing = "Annual Event")
+                SectionHeader(title = "$pageSeason Festival", trailing = "Annual Event")
             }
             items(
                 items = seasonFestivals,
                 key = { "fest_${it.id}" },
                 contentType = { "festival" },
             ) { fest ->
-                val isToday = fest.day == save.day
-                val isPrep = fest.prepStartDay != null && save.day in fest.prepStartDay until fest.day
+                val isToday = fest.day == pageDay
+                val isPrep = fest.prepStartDay != null && pageDay in fest.prepStartDay until fest.day
                 val statusLabel = when {
                     isToday -> "Festival Today!"
                     isPrep -> "Prep Window"
-                    fest.day > save.day -> "In ${fest.day - save.day} days"
+                    fest.day > pageDay -> "In ${fest.day - pageDay} days"
                     else -> "Passed"
                 }
                 GlassCard(elevated = isToday || isPrep) {
@@ -686,7 +894,7 @@ fun HomeScreen(
         // Seasonal Crops Quick Guide
         if (seasonalCrops.isNotEmpty()) {
             item(key = "home_crops_header", contentType = "section_header") {
-                SectionHeader(title = "Top ${save.season} Crops", trailing = "Tessera Profit")
+                SectionHeader(title = "Top $pageSeason Crops", trailing = "Tessera Profit")
             }
             item(key = "home_crops_card", contentType = "crops_card") {
                 GlassCard {
@@ -734,7 +942,7 @@ fun HomeScreen(
         // Seasonal Seals & Sets to grab now
         if (seasonalSealItems.isNotEmpty()) {
             item(key = "home_seals_header", contentType = "section_header") {
-                SectionHeader(title = "Seals & Sets Needed", trailing = save.season)
+                SectionHeader(title = "Seals & Sets Needed", trailing = pageSeason)
             }
             items(
                 items = seasonalSealItems,
@@ -749,45 +957,6 @@ fun HomeScreen(
                     onToggle = { onToggleSealItem(entry.item.id) },
                 )
             }
-        }
-    }
-
-    // Interactive 28-Day Season Calendar Dialog
-    if (showCalendarDialog) {
-        MistriaCalendarDialog(
-            initialYear = save.year,
-            initialSeason = save.season,
-            selectedDay = save.day,
-            villagers = catalog.villagers,
-            festivals = catalog.festivals,
-            onDismiss = { showCalendarDialog = false },
-            onSelectDate = { year, season, day ->
-                onUpdateDate(year, season, day)
-                showCalendarDialog = false
-            },
-        )
-    }
-
-    // Villager Detail Bottom Sheet
-    val selectedVillager = remember(selectedVillagerId, catalog.villagers) {
-        catalog.villagers.firstOrNull { it.id == selectedVillagerId }
-    }
-    if (selectedVillager != null) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val hearts = save.villagerHearts[selectedVillager.id] ?: 0
-        val gifted = selectedVillager.id in save.villagerGiftedToday
-        ModalBottomSheet(
-            onDismissRequest = { selectedVillagerId = null },
-            sheetState = sheetState,
-            containerColor = scheme.surfaceContainerHigh,
-        ) {
-            VillagerQuickDetailSheet(
-                villager = selectedVillager,
-                hearts = hearts,
-                giftedToday = gifted,
-                onSetHearts = { onSetHearts(selectedVillager.id, it) },
-                onToggleGift = { onToggleDailyGift(selectedVillager.id) },
-            )
         }
     }
 }
