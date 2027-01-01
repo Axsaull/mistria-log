@@ -1,0 +1,37 @@
+# ART Baseline Profile for Mistria Log Native (v2.0.0)
+# Packaged automatically by AGP + androidx.profileinstaller for AOT cold start & jank-free scrolling.
+
+# Startup & DI
+HSPLcom/mistrialog/fieldsofmistria/MistriaApplication;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/MainActivity;->**(**)**
+
+# Room SQLite, DataStore, & Repository hot paths
+HSPLcom/mistrialog/fieldsofmistria/data/local/MistriaDatabase;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/data/local/MistriaDatabase_Impl;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/data/local/MistriaTypeConverters;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/data/local/UserPreferencesStore;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/data/repository/MistriaRepository;->**(**)**
+Lcom/mistrialog/fieldsofmistria/data/model/MistriaStaticCatalog;
+Lcom/mistrialog/fieldsofmistria/data/model/VillagerData;
+Lcom/mistrialog/fieldsofmistria/data/model/SealGroupData;
+Lcom/mistrialog/fieldsofmistria/data/model/SealBundleData;
+Lcom/mistrialog/fieldsofmistria/data/model/SealItemData;
+Lcom/mistrialog/fieldsofmistria/data/model/MuseumItemData;
+Lcom/mistrialog/fieldsofmistria/data/model/MistriaQuestData;
+Lcom/mistrialog/fieldsofmistria/data/model/CropData;
+Lcom/mistrialog/fieldsofmistria/data/local/FarmSaveEntity;
+Lcom/mistrialog/fieldsofmistria/data/local/CustomGoalEntity;
+
+# ViewModel & Theme
+HSPLcom/mistrialog/fieldsofmistria/ui/viewmodel/MistriaViewModel;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/ui/theme/ThemeKt;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/ui/theme/TypeKt;->**(**)**
+
+# Navigation Shell, Glass Components, & Core Screens
+HSPLcom/mistrialog/fieldsofmistria/ui/navigation/MistriaNavHostKt;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/ui/components/GlassComponentsKt;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/ui/screens/HomeScreenKt;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/ui/screens/SearchScreenKt;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/ui/screens/SealsScreenKt;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/ui/screens/ChecklistsScreenKt;->**(**)**
+HSPLcom/mistrialog/fieldsofmistria/ui/screens/AssistantScreenKt;->**(**)**

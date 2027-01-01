@@ -10,5 +10,6 @@ coverage/
 *.d.ts
 *.tsbuildinfo
 .agents/
+android-app/
 android-twa/
 *.jks

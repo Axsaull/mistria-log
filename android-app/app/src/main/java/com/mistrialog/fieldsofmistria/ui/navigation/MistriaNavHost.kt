@@ -1,0 +1,318 @@
+package com.mistrialog.fieldsofmistria.ui.navigation
+
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.mistrialog.fieldsofmistria.ui.components.MistriaBackdrop
+import com.mistrialog.fieldsofmistria.ui.components.QuickGoalBottomSheet
+import com.mistrialog.fieldsofmistria.ui.components.SaveManagerBottomSheet
+import com.mistrialog.fieldsofmistria.ui.screens.AssistantScreen
+import com.mistrialog.fieldsofmistria.ui.screens.ChecklistsScreen
+import com.mistrialog.fieldsofmistria.ui.screens.HomeScreen
+import com.mistrialog.fieldsofmistria.ui.screens.SealsScreen
+import com.mistrialog.fieldsofmistria.ui.screens.SearchScreen
+import com.mistrialog.fieldsofmistria.ui.theme.LocalMistriaGlass
+import com.mistrialog.fieldsofmistria.ui.viewmodel.MistriaUiState
+import com.mistrialog.fieldsofmistria.ui.viewmodel.MistriaViewModel
+
+enum class MistriaTab(
+    val route: String,
+    val label: String,
+    val icon: ImageVector,
+) {
+    HOME("home", "Home", Icons.Rounded.Home),
+    SEARCH("search", "Search", Icons.Rounded.Search),
+    SEALS("seals", "Seals", Icons.Rounded.Shield),
+    CHECKLISTS("checklists", "Checklists", Icons.Rounded.Checklist),
+    ASSISTANT("assistant", "Assistant", Icons.Rounded.Settings),
+}
+
+@Composable
+fun MistriaAppShell(
+    uiState: MistriaUiState,
+    viewModel: MistriaViewModel,
+) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: MistriaTab.HOME.route
+
+    // Hoisted scroll states so switching tabs is instant & preserves exact scroll position
+    val homeListState = rememberLazyListState()
+    val searchListState = rememberLazyListState()
+    val sealsListState = rememberLazyListState()
+    val checklistsGridState = rememberLazyGridState()
+    val assistantListState = rememberLazyListState()
+
+    var showGoalSheet by rememberSaveable { mutableStateOf(false) }
+    var showSaveSheet by rememberSaveable { mutableStateOf(false) }
+
+    val showFab = currentRoute == MistriaTab.HOME.route || currentRoute == MistriaTab.CHECKLISTS.route
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Full-bleed true edge-to-edge Caldarus atmospheric backdrop behind status & nav bars
+        MistriaBackdrop(season = uiState.activeSave.season)
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            floatingActionButton = {
+                if (showFab) {
+                    FloatingActionButton(
+                        onClick = { showGoalSheet = true },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Add new goal",
+                        )
+                    }
+                }
+            },
+            bottomBar = {
+                FloatingGlassBottomBar(
+                    currentRoute = currentRoute,
+                    onSelectTab = { tab ->
+                        if (currentRoute != tab.route) {
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
+                )
+            },
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = MistriaTab.HOME.route,
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                composable(MistriaTab.HOME.route) {
+                    HomeScreen(
+                        uiState = uiState,
+                        listState = homeListState,
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        onStepDay = viewModel::stepDay,
+                        onUpdateDate = viewModel::updateDate,
+                        onOpenSaveManager = { showSaveSheet = true },
+                        onToggleSealItem = viewModel::toggleSealItem,
+                        onToggleGoal = viewModel::toggleGoal,
+                        onSetHearts = viewModel::setVillagerHearts,
+                        onToggleDailyGift = viewModel::toggleDailyGift,
+                    )
+                }
+                composable(MistriaTab.SEARCH.route) {
+                    SearchScreen(
+                        uiState = uiState,
+                        listState = searchListState,
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        onToggleSealItem = viewModel::toggleSealItem,
+                        onToggleMuseumItem = viewModel::toggleMuseumItem,
+                        onToggleQuest = viewModel::toggleQuest,
+                        onSetHearts = viewModel::setVillagerHearts,
+                    )
+                }
+                composable(MistriaTab.SEALS.route) {
+                    SealsScreen(
+                        uiState = uiState,
+                        listState = sealsListState,
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        onToggleSealItem = viewModel::toggleSealItem,
+                    )
+                }
+                composable(MistriaTab.CHECKLISTS.route) {
+                    ChecklistsScreen(
+                        uiState = uiState,
+                        gridState = checklistsGridState,
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        onToggleMuseumItem = viewModel::toggleMuseumItem,
+                        onToggleQuest = viewModel::toggleQuest,
+                        onToggleSpell = viewModel::toggleSpell,
+                        onUpdateMineFloor = viewModel::updateMineFloor,
+                        onUpdateToolTier = viewModel::updateToolTier,
+                        onSetHearts = viewModel::setVillagerHearts,
+                        onToggleDailyGift = viewModel::toggleDailyGift,
+                        onResetDailyGifts = viewModel::resetDailyGifts,
+                        onSetSpouse = viewModel::setSpouse,
+                        onToggleGoal = viewModel::toggleGoal,
+                        onDeleteGoal = viewModel::deleteGoal,
+                        onOpenNewGoal = { showGoalSheet = true },
+                    )
+                }
+                composable(MistriaTab.ASSISTANT.route) {
+                    AssistantScreen(
+                        uiState = uiState,
+                        listState = assistantListState,
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        onSetThemeMode = viewModel::setThemeMode,
+                        onOpenSaveManager = { showSaveSheet = true },
+                    )
+                }
+            }
+        }
+
+        if (showGoalSheet) {
+            QuickGoalBottomSheet(
+                currentSeason = uiState.activeSave.season,
+                onDismiss = { showGoalSheet = false },
+                onCreateGoal = viewModel::addGoal,
+            )
+        }
+
+        if (showSaveSheet) {
+            SaveManagerBottomSheet(
+                saves = uiState.saves,
+                activeSave = uiState.activeSave,
+                catalog = uiState.catalog,
+                onDismiss = { showSaveSheet = false },
+                onSelectSave = viewModel::selectSave,
+                onRenameSave = viewModel::renameActiveSave,
+                onCreateSave = viewModel::createSave,
+                onDeleteSave = viewModel::deleteSave,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingGlassBottomBar(
+    currentRoute: String,
+    onSelectTab: (MistriaTab) -> Unit,
+) {
+    val glass = LocalMistriaGlass.current
+    val scheme = MaterialTheme.colorScheme
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = glass.glassSurfaceElevated,
+            border = BorderStroke(1.dp, glass.glassBorder),
+            shadowElevation = 10.dp,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MistriaTab.entries.forEach { tab ->
+                    val selected = currentRoute == tab.route
+                    val pillColor by animateColorAsState(
+                        targetValue = if (selected) scheme.secondaryContainer else Color.Transparent,
+                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                        label = "navPill_${tab.route}",
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                        label = "navTint_${tab.route}",
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onSelectTab(tab) },
+                            )
+                            .padding(vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(52.dp)
+                                .height(30.dp)
+                                .clip(CircleShape)
+                                .background(pillColor),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = iconTint,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
