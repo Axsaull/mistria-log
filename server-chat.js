@@ -7,8 +7,8 @@ import { GoogleGenAI } from '@google/genai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const CHAT_MODEL = 'gemini-helium';
-const CHAT_MODELS = ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
+const CHAT_MODEL = 'gemini-3.5-flash-lite';
+const CHAT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-helium'];
 const DATA_PATH = path.join(__dirname, 'server-data', 'mistria_data.json');
 
 function isTransientOverloadError(err) {
@@ -686,7 +686,16 @@ export function registerChatRoutes(app) {
       const systemInstruction = buildSystemInstruction(saveContext);
       const ai = new GoogleGenAI({
         apiKey,
-        httpOptions: { timeout: 22_000 },
+        httpOptions: { timeout: 75_000 },
+      });
+
+      let clientDisconnected = false;
+      let activeAbortController = null;
+      res.on('close', () => {
+        if (!res.writableEnded) {
+          clientDisconnected = true;
+          activeAbortController?.abort();
+        }
       });
 
       // Keep SSE connection alive across any model fallback or tool-call pause
@@ -732,127 +741,212 @@ export function registerChatRoutes(app) {
 
       let activeModel = CHAT_MODEL;
 
-      async function openStreamWithFallback(inputPayload, prevId, roundIdx) {
+      async function runTurnWithFallback(inputPayload, prevId, roundIdx) {
         const candidates =
           roundIdx === 0
             ? CHAT_MODELS
             : [activeModel, ...CHAT_MODELS.filter((m) => m !== activeModel)];
 
         let lastErr = null;
+
         for (let i = 0; i < candidates.length; i++) {
+          if (clientDisconnected) {
+            throw new Error('Client disconnected.');
+          }
           const candidate = candidates[i];
-          const thinkingLevel = candidate.includes('flash-lite') ? 'minimal' : 'low';
-          const body = {
-            model: candidate,
-            system_instruction: systemInstruction,
-            tools: MISTRIA_TOOLS,
-            generation_config: { thinking_level: thinkingLevel },
-            input: inputPayload,
-            stream: true,
+          const isLastCandidate = i === candidates.length - 1;
+          // gemini-3.5-flash-lite with 'low' gives sharp tool-calling & day-math in ~3-4s;
+          // gemini-3.1-flash-lite uses 'minimal' for ultra-fast backup; gemini-helium uses 'low'.
+          const thinkingLevel =
+            candidate === 'gemini-3.1-flash-lite' ? 'minimal' : 'low';
+          // First-output watchdog: fail over fast if a primary model stalls before emitting anything,
+          // while giving the final fallback generous headroom.
+          const firstOutputTimeoutMs = isLastCandidate ? 60_000 : 18_000;
+          const totalTurnTimeoutMs = isLastCandidate ? 75_000 : 45_000;
+
+          const attemptBody = (usePrevId) => {
+            const body = {
+              model: candidate,
+              system_instruction: systemInstruction,
+              tools: MISTRIA_TOOLS,
+              generation_config: { thinking_level: thinkingLevel },
+              input: inputPayload,
+              stream: true,
+            };
+            if (usePrevId && prevId && (i === 0 || candidate === activeModel)) {
+              body.previous_interaction_id = prevId;
+            }
+            return body;
           };
-          // Only attach previous_interaction_id when staying on the same model
-          if (prevId && (i === 0 || candidate === activeModel)) {
-            body.previous_interaction_id = prevId;
-          }
 
-          try {
-            const stream = await ai.interactions.create(body);
-            activeModel = candidate;
-            return stream;
-          } catch (err) {
-            lastErr = err;
-            if (!isTransientOverloadError(err)) {
-              // If previous_interaction_id failed due to cross-model mismatch, retry once without it
-              if (body.previous_interaction_id && roundIdx === 0) {
-                delete body.previous_interaction_id;
-                try {
-                  const retryStream = await ai.interactions.create(body);
-                  activeModel = candidate;
-                  return retryStream;
-                } catch (retryErr) {
-                  lastErr = retryErr;
-                  if (!isTransientOverloadError(retryErr)) throw retryErr;
-                }
-              } else {
-                throw err;
+          const executeAttempt = async (usePrevId) => {
+            const body = attemptBody(usePrevId);
+            const controller = new AbortController();
+            activeAbortController = controller;
+            const startedAt = Date.now();
+            let headersMs = null;
+            let firstOutputMs = null;
+            let emittedAnyOutput = false;
+            let timedOutWaitingForFirstOutput = false;
+
+            const firstOutputTimer = setTimeout(() => {
+              if (!emittedAnyOutput) {
+                timedOutWaitingForFirstOutput = true;
+                controller.abort();
               }
-            }
-            console.warn(
-              `[Caldarus fallback] ${candidate} overloaded/timed out, trying next model...`
-            );
-            if (i < candidates.length - 1) {
-              await new Promise((r) => setTimeout(r, 250));
-            }
-          }
-        }
-        throw lastErr || new Error('All Gemini models are temporarily busy. Please try again in a moment.');
-      }
+            }, firstOutputTimeoutMs);
 
-      try {
-        // Support up to 3 sequential tool-call turns seamlessly in one SSE response
-        for (let round = 0; round < 3; round++) {
-          const stream = await openStreamWithFallback(nextInput, currentPrevId, round);
-
-          let turnInteractionId = currentPrevId;
-          const pendingCalls = new Map();
-
-          for await (const event of stream) {
-            if (event.event_type === 'interaction.created') {
-              if (event.interaction?.id) {
-                turnInteractionId = event.interaction.id;
+            const clearFirstOutputTimer = () => {
+              if (!emittedAnyOutput) {
+                emittedAnyOutput = true;
+                firstOutputMs = Date.now() - startedAt;
+                clearTimeout(firstOutputTimer);
               }
-            } else if (event.event_type === 'step.start') {
-              const step = event.step;
-              if (step?.type === 'function_call') {
-                const idx = event.index ?? pendingCalls.size;
-                pendingCalls.set(idx, {
-                  callId: step.id,
-                  name: step.name,
-                  argsRaw: '',
-                  argsObj: hasNonEmptyArgs(step.arguments) ? step.arguments : null,
-                });
-              }
-            } else if (event.event_type === 'step.delta') {
-              const delta = event.delta;
-              if (delta?.type === 'text' && delta.text) {
-                writeSse(res, 'text', { delta: delta.text });
-              } else if (delta?.type === 'arguments_delta') {
-                const entry =
-                  (event.index != null ? pendingCalls.get(event.index) : null) ||
-                  Array.from(pendingCalls.values()).at(-1);
-                if (entry) {
-                  if (typeof delta.arguments === 'string') {
-                    entry.argsRaw += delta.arguments;
-                  } else if (hasNonEmptyArgs(delta.arguments)) {
-                    entry.argsObj = delta.arguments;
+            };
+
+            let turnInteractionId = prevId;
+            const pendingCalls = new Map();
+
+            try {
+              const stream = await ai.interactions.create(body, {
+                timeout: totalTurnTimeoutMs,
+                maxRetries: isLastCandidate ? 1 : 0,
+                fetchOptions: { signal: controller.signal },
+              });
+              headersMs = Date.now() - startedAt;
+
+              for await (const event of stream) {
+                if (event.event_type === 'interaction.created') {
+                  if (event.interaction?.id) {
+                    turnInteractionId = event.interaction.id;
                   }
-                }
-              }
-            } else if (event.event_type === 'interaction.completed') {
-              if (event.interaction?.id) {
-                turnInteractionId = event.interaction.id;
-              }
-              // Always merge populated function_call arguments from the completed interaction
-              const steps = event.interaction?.steps || [];
-              steps.forEach((step, idx) => {
-                if (step?.type === 'function_call') {
-                  const existing = Array.from(pendingCalls.values()).find(
-                    (c) => c.callId === step.id
-                  );
-                  if (!existing) {
+                } else if (event.event_type === 'step.start') {
+                  const step = event.step;
+                  if (step?.type === 'function_call') {
+                    clearFirstOutputTimer();
+                    const idx = event.index ?? pendingCalls.size;
                     pendingCalls.set(idx, {
                       callId: step.id,
                       name: step.name,
                       argsRaw: '',
                       argsObj: hasNonEmptyArgs(step.arguments) ? step.arguments : null,
                     });
-                  } else if (hasNonEmptyArgs(step.arguments)) {
-                    existing.argsObj = step.arguments;
                   }
+                } else if (event.event_type === 'step.delta') {
+                  const delta = event.delta;
+                  if (delta?.type === 'text' && delta.text) {
+                    clearFirstOutputTimer();
+                    writeSse(res, 'text', { delta: delta.text });
+                  } else if (delta?.type === 'arguments_delta') {
+                    clearFirstOutputTimer();
+                    const entry =
+                      (event.index != null ? pendingCalls.get(event.index) : null) ||
+                      Array.from(pendingCalls.values()).at(-1);
+                    if (entry) {
+                      if (typeof delta.arguments === 'string') {
+                        entry.argsRaw += delta.arguments;
+                      } else if (hasNonEmptyArgs(delta.arguments)) {
+                        entry.argsObj = delta.arguments;
+                      }
+                    }
+                  }
+                } else if (event.event_type === 'interaction.completed') {
+                  if (event.interaction?.id) {
+                    turnInteractionId = event.interaction.id;
+                  }
+                  // Always merge populated function_call arguments from the completed interaction
+                  const steps = event.interaction?.steps || [];
+                  steps.forEach((step, idx) => {
+                    if (step?.type === 'function_call') {
+                      clearFirstOutputTimer();
+                      const existing = Array.from(pendingCalls.values()).find(
+                        (c) => c.callId === step.id
+                      );
+                      if (!existing) {
+                        pendingCalls.set(idx, {
+                          callId: step.id,
+                          name: step.name,
+                          argsRaw: '',
+                          argsObj: hasNonEmptyArgs(step.arguments) ? step.arguments : null,
+                        });
+                      } else if (hasNonEmptyArgs(step.arguments)) {
+                        existing.argsObj = step.arguments;
+                      }
+                    }
+                  });
                 }
-              });
+              }
+
+              clearTimeout(firstOutputTimer);
+              activeModel = candidate;
+              console.log(
+                `[Caldarus] round=${roundIdx} model=${candidate} headers=${headersMs}ms firstOut=${firstOutputMs ?? '-'}ms total=${Date.now() - startedAt}ms calls=${pendingCalls.size}`
+              );
+              return { turnInteractionId, pendingCalls };
+            } catch (err) {
+              clearTimeout(firstOutputTimer);
+              if (timedOutWaitingForFirstOutput && !clientDisconnected) {
+                const timeoutErr = new Error(
+                  `${candidate} timed out waiting for first response after ${firstOutputTimeoutMs}ms`
+                );
+                timeoutErr.isRetryableFirstOutputTimeout = true;
+                timeoutErr.emittedAnyOutput = false;
+                throw timeoutErr;
+              }
+              err.emittedAnyOutput = emittedAnyOutput;
+              throw err;
+            } finally {
+              if (activeAbortController === controller) {
+                activeAbortController = null;
+              }
+            }
+          };
+
+          try {
+            return await executeAttempt(true);
+          } catch (err) {
+            lastErr = err;
+            if (clientDisconnected) throw err;
+
+            // If we already streamed text to the user, don't duplicate/restart the turn on another model
+            if (err?.emittedAnyOutput) {
+              throw err;
+            }
+
+            // If previous_interaction_id failed due to cross-model/expired interaction mismatch on round 0, retry once without it
+            if (prevId && roundIdx === 0 && !isTransientOverloadError(err) && !err?.isRetryableFirstOutputTimeout) {
+              try {
+                return await executeAttempt(false);
+              } catch (retryErr) {
+                lastErr = retryErr;
+                if (retryErr?.emittedAnyOutput || (!isTransientOverloadError(retryErr) && !retryErr?.isRetryableFirstOutputTimeout)) {
+                  throw retryErr;
+                }
+              }
+            } else if (!isTransientOverloadError(err) && !err?.isRetryableFirstOutputTimeout) {
+              throw err;
+            }
+
+            console.warn(
+              `[Caldarus fallback] ${candidate} failed before output (${err?.message || err}), trying next model...`
+            );
+            if (!isLastCandidate) {
+              await new Promise((r) => setTimeout(r, 150));
             }
           }
+        }
+
+        throw lastErr || new Error('All Gemini models are temporarily busy. Please try again in a moment.');
+      }
+
+      try {
+        // Support up to 3 sequential tool-call turns seamlessly in one SSE response
+        for (let round = 0; round < 3; round++) {
+          const { turnInteractionId, pendingCalls } = await runTurnWithFallback(
+            nextInput,
+            currentPrevId,
+            round
+          );
 
           currentPrevId = turnInteractionId;
 
@@ -908,15 +1002,23 @@ export function registerChatRoutes(app) {
           nextInput = functionResults;
         }
 
-        writeSse(res, 'done', { interactionId: currentPrevId || null });
+        if (!res.writableEnded) {
+          writeSse(res, 'done', { interactionId: currentPrevId || null });
+        }
       } catch (err) {
-        console.error('Gemini /api/chat error:', err);
-        const msg =
-          err?.message || 'Unable to reach Gemini right now. Please try again.';
-        writeSse(res, 'error', { message: msg });
+        if (!clientDisconnected) {
+          console.error('Gemini /api/chat error:', err);
+          if (!res.writableEnded) {
+            const msg =
+              err?.message || 'Unable to reach Gemini right now. Please try again.';
+            writeSse(res, 'error', { message: msg });
+          }
+        }
       } finally {
         clearInterval(keepaliveTimer);
-        res.end();
+        if (!res.writableEnded) {
+          res.end();
+        }
       }
     }
   );
