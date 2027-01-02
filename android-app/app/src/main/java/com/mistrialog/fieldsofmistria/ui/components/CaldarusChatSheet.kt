@@ -1,7 +1,11 @@
 package com.mistrialog.fieldsofmistria.ui.components
 
+import android.app.Activity
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -17,7 +21,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,11 +36,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
@@ -54,8 +60,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,6 +90,7 @@ import com.mistrialog.fieldsofmistria.ui.viewmodel.CaldarusChatUiState
 import com.mistrialog.fieldsofmistria.ui.viewmodel.ChatMessage
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
 
 private data class StarterPrompt(
     val chipLabel: String,
@@ -114,6 +123,8 @@ fun CaldarusChatSheet(
     dateLabel: String,
     chatState: CaldarusChatUiState,
     hasApiKey: Boolean,
+    autoStartVoice: Boolean = false,
+    onVoiceAutoStarted: () -> Unit = {},
     onSaveApiKey: (String) -> Unit,
     onDismiss: () -> Unit,
     onSendMessage: (String, PreparedChatImage?) -> Unit,
@@ -132,6 +143,44 @@ fun CaldarusChatSheet(
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showKeyEditor by rememberSaveable { mutableStateOf(false) }
     var keyDraft by rememberSaveable { mutableStateOf("") }
+    var voiceNotice by remember { mutableStateOf<String?>(null) }
+    var autoSpeakReplies by rememberSaveable { mutableStateOf(false) }
+    var lastSpokenMsgId by remember { mutableLongStateOf(-1L) }
+
+    // Built-in Android TextToSpeech for hands-free spoken replies
+    var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
+    var ttsReady by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                engine?.language = Locale.getDefault()
+                ttsReady = true
+            }
+        }
+        ttsEngine = engine
+        onDispose {
+            runCatching {
+                engine?.stop()
+                engine?.shutdown()
+            }
+            ttsEngine = null
+            ttsReady = false
+        }
+    }
+
+    fun speakText(rawText: String) {
+        if (!ttsReady) return
+        val clean = rawText
+            .replace("**", "")
+            .replace("*", "")
+            .replace("#", "")
+            .replace("•", ",")
+            .trim()
+        if (clean.isNotEmpty()) {
+            ttsEngine?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "caldarus_reply")
+        }
+    }
 
     fun subtleTick() {
         val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -140,6 +189,51 @@ fun CaldarusChatSheet(
             HapticFeedbackConstants.CLOCK_TICK
         }
         view.performHapticFeedback(flag)
+    }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                voiceNotice = null
+                if (hasApiKey) {
+                    subtleTick()
+                    val img = stagedImage
+                    stagedImage = null
+                    inputText = ""
+                    onSendMessage(spoken, img)
+                } else {
+                    inputText = spoken
+                    showKeyEditor = true
+                }
+            }
+        }
+    }
+
+    fun launchVoiceInput() {
+        if (chatState.isStreaming) return
+        ttsEngine?.stop()
+        voiceNotice = null
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Caldarus…")
+        }
+        runCatching {
+            subtleTick()
+            voiceLauncher.launch(intent)
+        }.onFailure {
+            voiceNotice = "Speech recognition isn't installed on this device."
+        }
     }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -181,9 +275,22 @@ fun CaldarusChatSheet(
         val img = stagedImage
         if (text.isEmpty() && img == null) return
         subtleTick()
+        ttsEngine?.stop()
         inputText = ""
         stagedImage = null
         onSendMessage(text, img)
+    }
+
+    // Trigger immediate voice dictation when launched from any tab's floating Mic button
+    LaunchedEffect(autoStartVoice) {
+        if (autoStartVoice) {
+            onVoiceAutoStarted()
+            if (hasApiKey) {
+                launchVoiceInput()
+            } else {
+                showKeyEditor = true
+            }
+        }
     }
 
     // Auto-scroll as tokens stream in
@@ -193,8 +300,27 @@ fun CaldarusChatSheet(
         }
     }
 
+    // Optional hands-free spoken replies when autoSpeakReplies is enabled
+    val lastMsg = chatState.messages.lastOrNull()
+    LaunchedEffect(lastMsg?.id, lastMsg?.isStreaming, autoSpeakReplies) {
+        if (autoSpeakReplies &&
+            lastMsg != null &&
+            !lastMsg.isUser &&
+            !lastMsg.isStreaming &&
+            !lastMsg.isError &&
+            lastMsg.text.isNotBlank() &&
+            lastMsg.id != lastSpokenMsgId
+        ) {
+            lastSpokenMsgId = lastMsg.id
+            speakText(lastMsg.text)
+        }
+    }
+
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            ttsEngine?.stop()
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = scheme.surfaceContainerHigh,
         dragHandle = null,
@@ -210,15 +336,15 @@ fun CaldarusChatSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 VillagerAvatarBadge(
                     name = "Caldarus",
                     villagerId = "caldarus",
                     accentHex = "#2ea86f",
-                    size = 44.dp,
+                    size = 42.dp,
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
@@ -227,7 +353,7 @@ fun CaldarusChatSheet(
                     ) {
                         Text(
                             text = "Ask Caldarus",
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             color = scheme.onSurface,
                         )
                         Surface(
@@ -238,7 +364,7 @@ fun CaldarusChatSheet(
                                 text = "Gemini",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = scheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
                     }
@@ -248,27 +374,64 @@ fun CaldarusChatSheet(
                         color = scheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { showKeyEditor = !showKeyEditor }) {
+                IconButton(
+                    onClick = {
+                        autoSpeakReplies = !autoSpeakReplies
+                        if (!autoSpeakReplies) ttsEngine?.stop()
+                        subtleTick()
+                    },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = if (autoSpeakReplies) {
+                            Icons.AutoMirrored.Rounded.VolumeUp
+                        } else {
+                            Icons.AutoMirrored.Rounded.VolumeOff
+                        },
+                        contentDescription = if (autoSpeakReplies) "Mute spoken replies" else "Read replies aloud",
+                        tint = if (autoSpeakReplies) scheme.primary else scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = { showKeyEditor = !showKeyEditor },
+                    modifier = Modifier.size(36.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Key,
                         contentDescription = "Manage Gemini API key",
                         tint = if (hasApiKey) scheme.primary else scheme.tertiary,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 if (chatState.messages.isNotEmpty()) {
-                    IconButton(onClick = onClearChat) {
+                    IconButton(
+                        onClick = {
+                            ttsEngine?.stop()
+                            onClearChat()
+                        },
+                        modifier = Modifier.size(36.dp),
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = "New conversation",
                             tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = {
+                        ttsEngine?.stop()
+                        onDismiss()
+                    },
+                    modifier = Modifier.size(36.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close chat",
                         tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -338,6 +501,15 @@ fun CaldarusChatSheet(
                 }
             }
 
+            if (voiceNotice != null) {
+                Text(
+                    text = voiceNotice.orEmpty(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.tertiary,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
+            }
+
             // Messages or Starter Chips
             LazyColumn(
                 state = listState,
@@ -365,13 +537,13 @@ fun CaldarusChatSheet(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Text(
-                                        text = "Save-Aware Mistria Companion",
+                                        text = "Voice & Save-Aware Mistria Companion",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = scheme.onSurface,
                                     )
                                 }
                                 Text(
-                                    text = "Ask for daily plans, crop math, or gift matches — tell me what you donated or gifted to update your checklists automatically, or snap a photo of your screen to check what you still need.",
+                                    text = "Tap the mic to speak hands-free while playing, ask for daily plans, log donations/quests/goals automatically, or snap a photo of your screen.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = scheme.onSurfaceVariant,
                                 )
@@ -379,6 +551,30 @@ fun CaldarusChatSheet(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = scheme.primaryContainer,
+                                        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.55f)),
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                if (hasApiKey) {
+                                                    launchVoiceInput()
+                                                } else {
+                                                    showKeyEditor = true
+                                                }
+                                            },
+                                    ) {
+                                        Text(
+                                            text = "🎙️ Speak to Caldarus",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = scheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(
+                                                horizontal = 12.dp,
+                                                vertical = 8.dp,
+                                            ),
+                                        )
+                                    }
                                     STARTER_PROMPTS.forEach { starter ->
                                         Surface(
                                             shape = CircleShape,
@@ -408,16 +604,16 @@ fun CaldarusChatSheet(
                                     }
                                     Surface(
                                         shape = CircleShape,
-                                        color = scheme.primaryContainer,
-                                        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.45f)),
+                                        color = scheme.secondaryContainer,
+                                        border = BorderStroke(1.dp, glass.glassBorder),
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .clickable { launchCameraCapture() },
                                     ) {
                                         Text(
-                                            text = "📷 Scan my screen",
+                                            text = "📷 Scan screen",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = scheme.onPrimaryContainer,
+                                            color = scheme.onSecondaryContainer,
                                             modifier = Modifier.padding(
                                                 horizontal = 12.dp,
                                                 vertical = 8.dp,
@@ -434,7 +630,10 @@ fun CaldarusChatSheet(
                     items = chatState.messages,
                     key = { it.id },
                 ) { msg ->
-                    ChatMessageBubble(msg = msg)
+                    ChatMessageBubble(
+                        msg = msg,
+                        onSpeak = { speakText(msg.text) },
+                    )
                 }
             }
 
@@ -457,7 +656,7 @@ fun CaldarusChatSheet(
                             .clip(RoundedCornerShape(12.dp)),
                     )
                     Text(
-                        text = "Screen photo ready to analyze",
+                        text = "Photo ready — type or tap mic to ask",
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.primary,
                         modifier = Modifier.weight(1f),
@@ -533,7 +732,7 @@ fun CaldarusChatSheet(
                         shape = RoundedCornerShape(20.dp),
                         placeholder = {
                             Text(
-                                text = if (stagedImage != null) "Ask about this photo…" else "Ask or log progress…",
+                                text = if (stagedImage != null) "Ask or tap mic…" else "Ask, log, or tap mic…",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         },
@@ -545,28 +744,49 @@ fun CaldarusChatSheet(
                         ),
                     )
 
-                    val canSend = !chatState.isStreaming && (inputText.isNotBlank() || stagedImage != null)
+                    val hasPayload = inputText.isNotBlank() || stagedImage != null
                     IconButton(
-                        onClick = { submitCurrent() },
-                        enabled = canSend,
+                        onClick = {
+                            if (hasPayload) {
+                                submitCurrent()
+                            } else if (hasApiKey) {
+                                launchVoiceInput()
+                            } else {
+                                showKeyEditor = true
+                            }
+                        },
+                        enabled = !chatState.isStreaming,
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(if (canSend) scheme.primary else scheme.surfaceVariant),
+                            .background(
+                                if (!chatState.isStreaming) scheme.primary else scheme.surfaceVariant
+                            ),
                     ) {
-                        if (chatState.isStreaming) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = scheme.primary,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Send",
-                                tint = if (canSend) scheme.onPrimary else scheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp),
-                            )
+                        when {
+                            chatState.isStreaming -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = scheme.primary,
+                                )
+                            }
+                            hasPayload -> {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = "Send",
+                                    tint = scheme.onPrimary,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                            else -> {
+                                Icon(
+                                    imageVector = Icons.Rounded.Mic,
+                                    contentDescription = "Speak to Caldarus",
+                                    tint = scheme.onPrimary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -577,7 +797,10 @@ fun CaldarusChatSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChatMessageBubble(msg: ChatMessage) {
+private fun ChatMessageBubble(
+    msg: ChatMessage,
+    onSpeak: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val glass = LocalMistriaGlass.current
 
@@ -659,6 +882,35 @@ private fun ChatMessageBubble(msg: ChatMessage) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                             )
+                        }
+                    }
+
+                    // One-tap read-aloud button on finished Caldarus replies
+                    if (!msg.isUser && !msg.isStreaming && !msg.isError && msg.text.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onSpeak)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                    contentDescription = "Listen to reply",
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "Listen",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.primary,
+                                )
+                            }
                         }
                     }
                 }

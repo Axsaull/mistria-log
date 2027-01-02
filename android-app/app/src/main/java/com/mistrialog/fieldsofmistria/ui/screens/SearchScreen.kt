@@ -308,7 +308,7 @@ fun SearchScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 4.dp,
-                bottom = bottomPadding + 28.dp,
+                bottom = bottomPadding + 96.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

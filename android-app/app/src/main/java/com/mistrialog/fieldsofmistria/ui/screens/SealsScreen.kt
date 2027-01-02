@@ -93,7 +93,7 @@ fun SealsScreen(
             start = 16.dp,
             end = 16.dp,
             top = 12.dp,
-            bottom = bottomPadding + 28.dp,
+            bottom = bottomPadding + 96.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

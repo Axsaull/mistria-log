@@ -29,13 +29,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +61,7 @@ import com.mistrialog.fieldsofmistria.ui.components.CaldarusChatSheet
 import com.mistrialog.fieldsofmistria.ui.components.MistriaBackdrop
 import com.mistrialog.fieldsofmistria.ui.components.QuickGoalBottomSheet
 import com.mistrialog.fieldsofmistria.ui.components.SaveManagerBottomSheet
+import com.mistrialog.fieldsofmistria.ui.components.VillagerAvatarBadge
 import com.mistrialog.fieldsofmistria.ui.screens.AssistantScreen
 import com.mistrialog.fieldsofmistria.ui.screens.ChecklistsScreen
 import com.mistrialog.fieldsofmistria.ui.screens.HomeScreen
@@ -103,8 +105,9 @@ fun MistriaAppShell(
     var showGoalSheet by rememberSaveable { mutableStateOf(false) }
     var showSaveSheet by rememberSaveable { mutableStateOf(false) }
     var showChatSheet by rememberSaveable { mutableStateOf(false) }
+    var autoStartVoiceChat by rememberSaveable { mutableStateOf(false) }
 
-    val showFab = currentRoute == MistriaTab.HOME.route || currentRoute == MistriaTab.CHECKLISTS.route
+    val showGoalFab = currentRoute == MistriaTab.HOME.route || currentRoute == MistriaTab.CHECKLISTS.route
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Full-bleed true edge-to-edge Caldarus atmospheric backdrop behind status & nav bars
@@ -114,17 +117,73 @@ fun MistriaAppShell(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             floatingActionButton = {
-                if (showFab) {
-                    FloatingActionButton(
-                        onClick = { showGoalSheet = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = RoundedCornerShape(18.dp),
+                val glass = LocalMistriaGlass.current
+                val scheme = MaterialTheme.colorScheme
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (showGoalFab) {
+                        SmallFloatingActionButton(
+                            onClick = { showGoalSheet = true },
+                            containerColor = glass.glassSurfaceElevated,
+                            contentColor = scheme.onSurface,
+                            shape = CircleShape,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "Add new goal",
+                            )
+                        }
+                    }
+
+                    // Global Ask Caldarus + Voice Mic pill visible on every tab
+                    Surface(
+                        shape = CircleShape,
+                        color = glass.glassSurfaceElevated,
+                        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.5f)),
+                        shadowElevation = 8.dp,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = "Add new goal",
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        autoStartVoiceChat = false
+                                        showChatSheet = true
+                                    }
+                                    .padding(2.dp),
+                            ) {
+                                VillagerAvatarBadge(
+                                    name = "Caldarus",
+                                    villagerId = "caldarus",
+                                    accentHex = "#2ea86f",
+                                    size = 36.dp,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.primary)
+                                    .clickable {
+                                        autoStartVoiceChat = true
+                                        showChatSheet = true
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Mic,
+                                    contentDescription = "Speak to Caldarus",
+                                    tint = scheme.onPrimary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                     }
                 }
             },
@@ -162,7 +221,10 @@ fun MistriaAppShell(
                         onStepDay = viewModel::stepDay,
                         onUpdateDate = viewModel::updateDate,
                         onOpenSaveManager = { showSaveSheet = true },
-                        onOpenCaldarusChat = { showChatSheet = true },
+                        onOpenCaldarusChat = {
+                            autoStartVoiceChat = false
+                            showChatSheet = true
+                        },
                         onToggleSealItem = viewModel::toggleSealItem,
                         onToggleGoal = viewModel::toggleGoal,
                         onSetHearts = viewModel::setVillagerHearts,
@@ -215,7 +277,10 @@ fun MistriaAppShell(
                         hasGeminiKey = hasGeminiKey,
                         onSetThemeMode = viewModel::setThemeMode,
                         onOpenSaveManager = { showSaveSheet = true },
-                        onOpenCaldarusChat = { showChatSheet = true },
+                        onOpenCaldarusChat = {
+                            autoStartVoiceChat = false
+                            showChatSheet = true
+                        },
                         onSaveGeminiKey = viewModel::saveGeminiApiKey,
                     )
                 }
@@ -249,8 +314,13 @@ fun MistriaAppShell(
                 dateLabel = "${uiState.activeSave.season} ${uiState.activeSave.day}, Year ${uiState.activeSave.year}",
                 chatState = chatState,
                 hasApiKey = hasGeminiKey,
+                autoStartVoice = autoStartVoiceChat,
+                onVoiceAutoStarted = { autoStartVoiceChat = false },
                 onSaveApiKey = viewModel::saveGeminiApiKey,
-                onDismiss = { showChatSheet = false },
+                onDismiss = {
+                    autoStartVoiceChat = false
+                    showChatSheet = false
+                },
                 onSendMessage = viewModel::sendCaldarusMessage,
                 onClearChat = viewModel::clearCaldarusChat,
             )
