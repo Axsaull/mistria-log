@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Award, Check, X } from 'lucide-react';
 import { SEAL_GROUPS } from '../data/mistriaData';
 import type { FarmSave, SealBundle } from '../types';
@@ -21,14 +21,51 @@ export function SealsView({ save, onToggleSealItem }: SealsViewProps) {
     [save.completedSeals]
   );
 
+  const totalBundles = useMemo(
+    () => SEAL_GROUPS.reduce((sum, g) => sum + g.bundles.length, 0),
+    []
+  );
+  const completedBundles = useMemo(
+    () =>
+      SEAL_GROUPS.reduce(
+        (sum, g) =>
+          sum +
+          g.bundles.filter(
+            (b) =>
+              b.items.filter((i) => completedSet.has(i.id)).length >=
+              b.requiredCount
+          ).length,
+        0
+      ),
+    [completedSet]
+  );
+
   return (
     <div className="stack-lg">
-      <header className="view-header">
-        <h1 className="page-title">Seals & key sets</h1>
-        <p className="body-sm">
-          Tap any Mines seal or seasonal collection tile to check off required
-          offerings and unlock rewards.
-        </p>
+      <header className="view-header-bar">
+        <div className="view-header">
+          <h1 className="page-title">Seals & key sets</h1>
+          <p className="body-sm">
+            Select any Mines seal or seasonal collection to track offerings and
+            biome unlocks.
+          </p>
+        </div>
+        <div className="header-progress-pill">
+          <span className="tabular-nums label-md">
+            {completedBundles} / {totalBundles} complete
+          </span>
+          <div className="progress-track progress-track--thin" aria-hidden="true">
+            <div
+              className="progress-fill"
+              style={
+                {
+                  '--progress':
+                    totalBundles > 0 ? completedBundles / totalBundles : 0,
+                } as CSSProperties
+              }
+            />
+          </div>
+        </div>
       </header>
 
       {SEAL_GROUPS.map((group) => {

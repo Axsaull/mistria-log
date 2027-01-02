@@ -58,6 +58,9 @@ import com.mistrialog.fieldsofmistria.data.model.MistriaQuestData
 import com.mistrialog.fieldsofmistria.data.model.MuseumItemData
 import com.mistrialog.fieldsofmistria.data.model.SealItemData
 import com.mistrialog.fieldsofmistria.data.model.VillagerData
+import com.mistrialog.fieldsofmistria.data.model.cleanGrowthSummary
+import com.mistrialog.fieldsofmistria.data.model.cleanNote
+import com.mistrialog.fieldsofmistria.data.model.formattedProfit
 import com.mistrialog.fieldsofmistria.ui.components.CheckableGlassRow
 import com.mistrialog.fieldsofmistria.ui.components.GlassCard
 import com.mistrialog.fieldsofmistria.ui.components.SectionHeader
@@ -383,8 +386,8 @@ fun SearchScreen(
 
                         is SearchHit.CropHit -> {
                             val c = hit.data
-                            val profit = c.sellPrice - c.seedCost
-                            GlassCard(cornerRadius = 18.dp) {
+                            val profitText = c.formattedProfit()
+                            GlassCard(cornerRadius = 16.dp) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -392,35 +395,33 @@ fun SearchScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = glass.medallionBg,
-                                        modifier = Modifier.size(38.dp),
-                                    ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center,
-                                        ) {
-                                            Text("🌱")
-                                        }
-                                    }
                                     Column(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = "${c.name} (${c.season})",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = scheme.onSurface,
+                                            )
+                                            Text(
+                                                text = profitText,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = scheme.primary,
+                                            )
+                                        }
                                         Text(
-                                            text = "${c.name} (${c.season})",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = scheme.onSurface,
-                                        )
-                                        Text(
-                                            text = "Seed ${c.seedCost}t → Sell ${c.sellPrice}t (+${profit}t) • ${c.growthDays}d" +
-                                                if (c.regrowDays > 0) " (Regrows ${c.regrowDays}d)" else "",
+                                            text = "Seed ${c.seedCost}t → Sell ${c.sellPrice}t · ${c.cleanGrowthSummary()}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = scheme.primary,
+                                            color = scheme.onSurfaceVariant,
                                         )
                                         Text(
-                                            text = c.note,
+                                            text = c.cleanNote(),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = scheme.onSurfaceVariant,
                                         )

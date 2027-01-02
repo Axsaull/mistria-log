@@ -22,10 +22,10 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import {
+  ChevronsUpDown,
   ExternalLink,
   Home,
   ListChecks,
-  Plus,
   Search,
   Settings,
   Shield,
@@ -53,7 +53,7 @@ import type {
   ToolTier,
   ToolTiersProgress,
 } from './types';
-import { createDefaultPreviewSave } from './utils/progress';
+import { calculateTownRank, createDefaultPreviewSave } from './utils/progress';
 import { initMaterialRipple } from './utils/ripple';
 
 const loadSearchView = () =>
@@ -196,7 +196,7 @@ export default function App() {
       document.documentElement.style.colorScheme = resolved;
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute('content', resolved === 'dark' ? '#0a1713' : '#edf6f1');
+        meta.setAttribute('content', resolved === 'dark' ? '#0c1512' : '#f3f7f5');
       }
     };
 
@@ -877,6 +877,30 @@ export default function App() {
     if (outcome.needsExternalBrowser) setShowBrowserFallback(true);
   }
 
+  const navGroups: Array<{
+    label: string;
+    items: Array<{ key: TabKey; label: string; icon: typeof Home }>;
+  }> = [
+    {
+      label: 'Daily',
+      items: [
+        { key: 'home', label: 'Today', icon: Home },
+        { key: 'search', label: 'Search', icon: Search },
+      ],
+    },
+    {
+      label: 'Progression',
+      items: [
+        { key: 'seals', label: 'Seals & Sets', icon: Shield },
+        { key: 'checklists', label: 'Checklists', icon: ListChecks },
+      ],
+    },
+    {
+      label: 'Workspace',
+      items: [{ key: 'assistant', label: 'Assistant', icon: Settings }],
+    },
+  ];
+
   const navItems: Array<{ key: TabKey; label: string; icon: typeof Home }> = [
     { key: 'home', label: 'Home', icon: Home },
     { key: 'search', label: 'Search', icon: Search },
@@ -884,6 +908,8 @@ export default function App() {
     { key: 'checklists', label: 'Checklists', icon: ListChecks },
     { key: 'assistant', label: 'Assistant', icon: Settings },
   ];
+
+  const activeRank = useMemo(() => calculateTownRank(activeSave), [activeSave]);
 
   const prefetchTab = (tab: TabKey) => {
     const loader = TAB_PREFETCHERS[tab];
@@ -914,54 +940,86 @@ export default function App() {
     typeof window !== 'undefined' &&
     window.matchMedia('(display-mode: standalone)').matches;
 
-  const showFab = activeTab === 'home' || activeTab === 'checklists';
-
   return (
     <div className="app-shell">
-      {/* Living Atmospheric Glass Canvas */}
+      {/* Subtle Restrained Atmosphere Canvas */}
       <div className="atmosphere-canvas" aria-hidden="true">
         <div className="atmosphere-backdrop" />
         <div className="atmosphere-veil" />
-        <div className="atmosphere-grain" />
       </div>
 
-      {/* Desktop Floating Glass Navigation Rail */}
+      {/* Desktop & Tablet Structured Sidebar Navigation */}
       <aside className="nav-rail" aria-label="Primary navigation">
-        <button
-          type="button"
-          className="farm-avatar-btn md-interactive"
-          title={`${activeSave.farmName} · Switch farm save`}
-          aria-label="Manage farm saves"
-          onPointerEnter={() => void loadSaveManagerModal()}
-          onFocus={() => void loadSaveManagerModal()}
-          onClick={openSaveModal}
-        >
-          🐉
-        </button>
+        <div className="sidebar-brand">
+          <img
+            src="/icons/icon-192.png"
+            alt=""
+            className="sidebar-brand-mark"
+            width={34}
+            height={34}
+          />
+          <div className="sidebar-brand-text">
+            <span className="sidebar-brand-title">Mistria Log</span>
+            <span className="sidebar-brand-sub">Fields of Mistria</span>
+          </div>
+        </div>
 
         <nav className="rail-destinations" aria-label="Main sections">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                id={`nav-${item.key}`}
-                className={`nav-btn md-interactive ${active ? 'active' : ''}`}
-                aria-current={active ? 'page' : undefined}
-                onPointerEnter={() => prefetchTab(item.key)}
-                onFocus={() => prefetchTab(item.key)}
-                onClick={() => selectTab(item.key)}
-              >
-                <span className="nav-pill">
-                  <Icon size={20} strokeWidth={active ? 2.25 : 1.9} />
-                </span>
-                <span className="nav-label">{item.label}</span>
-              </button>
-            );
-          })}
+          {navGroups.map((group) => (
+            <div key={group.label} className="sidebar-nav-group">
+              <span className="sidebar-group-label">{group.label}</span>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    id={`nav-${item.key}`}
+                    className={`nav-btn md-interactive ${active ? 'active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                    onPointerEnter={() => prefetchTab(item.key)}
+                    onFocus={() => prefetchTab(item.key)}
+                    onClick={() => selectTab(item.key)}
+                  >
+                    <span className="nav-pill">
+                      <Icon size={18} strokeWidth={active ? 2.2 : 1.85} />
+                    </span>
+                    <span className="nav-label">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
+
+        <div className="sidebar-footer">
+          <button
+            type="button"
+            className="sidebar-farm-card md-interactive"
+            title={`${activeSave.farmName} · Manage farm saves`}
+            aria-label={`Manage farm save: ${activeSave.farmName}`}
+            onPointerEnter={() => void loadSaveManagerModal()}
+            onFocus={() => void loadSaveManagerModal()}
+            onClick={openSaveModal}
+          >
+            <div className="sidebar-farm-avatar" aria-hidden="true">
+              {activeRank.rankShort}
+            </div>
+            <div className="sidebar-farm-meta">
+              <span className="sidebar-farm-name">{activeSave.farmName}</span>
+              <span className="sidebar-farm-sub tabular-nums">
+                {activeSave.season} {activeSave.day}, Y{activeSave.year} ·{' '}
+                {activeRank.rankName}
+              </span>
+            </div>
+            <ChevronsUpDown
+              size={15}
+              className="sidebar-farm-chevron"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
       </aside>
 
       {/* Active Screen Stage */}
@@ -1017,6 +1075,7 @@ export default function App() {
               onStepDay={handleStepDay}
               onUpdateDate={handleUpdateDate}
               onOpenSaveModal={openSaveModal}
+              onOpenNewGoal={openGoalDialog}
               onToggleSealItem={handleToggleSealItem}
               onToggleTask={handleToggleTask}
               onSetHearts={handleSetHearts}
@@ -1091,23 +1150,7 @@ export default function App() {
         </div>
       </main>
 
-      {/* Caldarus Emerald FAB on Home & Checklists */}
-      {showFab && (
-        <button
-          type="button"
-          id="fab-add-goal"
-          className="assistant-fab md-interactive"
-          aria-label="Add new goal"
-          title="Add goal"
-          onPointerEnter={() => void loadQuickGoalDialog()}
-          onFocus={() => void loadQuickGoalDialog()}
-          onClick={openGoalDialog}
-        >
-          <Plus size={24} strokeWidth={2.5} />
-        </button>
-      )}
-
-      {/* Mobile Floating Glass Bottom Navigation Dock */}
+      {/* Mobile Docked Navigation Bar (Solid Surface — Zero Scroll Bleed) */}
       <nav className="bottom-nav" aria-label="Bottom navigation">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -1116,16 +1159,16 @@ export default function App() {
             <button
               key={item.key}
               type="button"
-              className={`nav-btn md-interactive ${active ? 'active' : ''}`}
+              className={`bottom-nav-btn md-interactive ${active ? 'active' : ''}`}
               aria-current={active ? 'page' : undefined}
               onPointerEnter={() => prefetchTab(item.key)}
               onFocus={() => prefetchTab(item.key)}
               onClick={() => selectTab(item.key)}
             >
-              <span className="nav-pill">
-                <Icon size={20} strokeWidth={active ? 2.25 : 1.9} />
+              <span className="bottom-nav-icon">
+                <Icon size={19} strokeWidth={active ? 2.25 : 1.85} />
               </span>
-              <span className="nav-label">{item.label}</span>
+              <span className="bottom-nav-label">{item.label}</span>
             </button>
           );
         })}

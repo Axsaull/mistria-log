@@ -138,6 +138,24 @@ data class CropData(
     val note: String,
 )
 
+fun CropData.seasonHarvestCount(): Int =
+    if (regrowDays > 0) 1 + ((28 - 1 - growthDays).coerceAtLeast(0) / regrowDays) else 1
+
+fun CropData.seasonNetProfit(): Int = (sellPrice * seasonHarvestCount()) - seedCost
+
+fun CropData.formattedProfit(): String {
+    val profit = seasonNetProfit()
+    return if (profit >= 0) "+${profit}t" else "${profit}t"
+}
+
+fun CropData.cleanGrowthSummary(): String =
+    if (regrowDays > 0) "${seasonHarvestCount()}×/season · ${regrowDays}d regrow" else "${growthDays}d grow"
+
+fun CropData.cleanNote(): String =
+    note
+        .replace(Regex("^Regrows every \\d+ days\\s*[·•-]\\s*", RegexOption.IGNORE_CASE), "")
+        .trim()
+
 object MistriaConstants {
     val SEASONS = listOf("Spring", "Summer", "Fall", "Winter")
     val WEEKDAYS = listOf(

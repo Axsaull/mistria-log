@@ -64,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mistrialog.fieldsofmistria.data.local.CustomGoalEntity
 import com.mistrialog.fieldsofmistria.data.model.MistriaConstants
+import com.mistrialog.fieldsofmistria.data.model.cleanGrowthSummary
+import com.mistrialog.fieldsofmistria.data.model.cleanNote
+import com.mistrialog.fieldsofmistria.data.model.formattedProfit
 import com.mistrialog.fieldsofmistria.ui.components.AnimatedGradientProgressBar
 import com.mistrialog.fieldsofmistria.ui.components.CheckableGlassRow
 import com.mistrialog.fieldsofmistria.ui.components.GlassCard
@@ -588,8 +591,7 @@ private fun ChecklistDetailView(
                         seasonFilter == "All" || it.season == seasonFilter
                     }
                     items(items = filtered, key = { it.id }) { crop ->
-                        val profit = crop.sellPrice - crop.seedCost
-                        GlassCard(cornerRadius = 18.dp) {
+                        GlassCard(cornerRadius = 16.dp) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -601,26 +603,25 @@ private fun ChecklistDetailView(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = "🌱 ${crop.name}",
+                                        text = crop.name,
                                         style = MaterialTheme.typography.titleSmall,
                                         color = scheme.onSurface,
                                     )
                                     Text(
-                                        text = "${crop.season} • +${profit}t",
+                                        text = "${crop.season} · ${crop.formattedProfit()}",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = scheme.primary,
                                     )
                                 }
                                 Text(
-                                    text = "Seed ${crop.seedCost}t → Sell ${crop.sellPrice}t • ${crop.growthDays}d growth" +
-                                        if (crop.regrowDays > 0) " • Regrows every ${crop.regrowDays}d" else "",
+                                    text = "Seed ${crop.seedCost}t → Sell ${crop.sellPrice}t · ${crop.cleanGrowthSummary()}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = scheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    text = crop.note,
+                                    text = crop.cleanNote(),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = scheme.secondary,
+                                    color = scheme.onSurfaceVariant,
                                 )
                             }
                         }

@@ -1,12 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowLeft,
+  Bug,
   Check,
+  CheckSquare,
+  Fish,
+  Flower2,
   Gift,
+  Hammer,
   Heart,
+  Landmark,
+  Pickaxe,
   Plus,
   RotateCcw,
+  Sparkles,
   Trash2,
+  Users,
+  Wrench,
 } from 'lucide-react';
 import {
   DRAGON_SPELLS,
@@ -25,6 +35,7 @@ import type {
   ToolTiersProgress,
 } from '../types';
 import { getMuseumVisual } from '../utils/itemIcons';
+import { VillagerAvatar } from './VillagerAvatar';
 
 type ChecklistDetailKey =
   | 'fish'
@@ -160,15 +171,15 @@ export function ChecklistsView({
     title: string;
     subtitle: string;
     pct: number;
-    icons: string[];
+    icon: typeof Fish;
     complete: boolean;
   }> = [
     {
       key: 'fish',
       title: 'Fish wing',
-      subtitle: `${fishCount} / ${fishItems.length}`,
+      subtitle: `${fishCount} / ${fishItems.length} donated`,
       pct: Math.round((fishCount / Math.max(1, fishItems.length)) * 100),
-      icons: ['🐟', '🎏', '🦈', '🦞', '🐡'],
+      icon: Fish,
       complete: fishCount === fishItems.length,
     },
     {
@@ -176,31 +187,31 @@ export function ChecklistsView({
       title: 'Characters',
       subtitle: `${closeFriendsCount} / ${VILLAGERS.length} at 8+ hearts`,
       pct: Math.round((closeFriendsCount / Math.max(1, VILLAGERS.length)) * 100),
-      icons: ['🐉', '🌸', '⚒️', '🔮', '👒'],
+      icon: Users,
       complete: closeFriendsCount === VILLAGERS.length,
     },
     {
       key: 'insects',
       title: 'Insects wing',
-      subtitle: `${insectCount} / ${insectItems.length}`,
+      subtitle: `${insectCount} / ${insectItems.length} donated`,
       pct: Math.round((insectCount / Math.max(1, insectItems.length)) * 100),
-      icons: ['🦋', '🐝', '🪲', '🐌', '✨'],
+      icon: Bug,
       complete: insectCount === insectItems.length,
     },
     {
       key: 'flora',
       title: 'Flora wing',
-      subtitle: `${floraCount} / ${floraItems.length}`,
+      subtitle: `${floraCount} / ${floraItems.length} donated`,
       pct: Math.round((floraCount / Math.max(1, floraItems.length)) * 100),
-      icons: ['🌿', '🍓', '🌸', '🍄', '🎃'],
+      icon: Flower2,
       complete: floraCount === floraItems.length,
     },
     {
       key: 'archaeology',
       title: 'Archaeology',
-      subtitle: `${archCount} / ${archItems.length}`,
+      subtitle: `${archCount} / ${archItems.length} donated`,
       pct: Math.round((archCount / Math.max(1, archItems.length)) * 100),
-      icons: ['🏺', '👑', '💎', '🐉', '⚔️'],
+      icon: Landmark,
       complete: archCount === archItems.length,
     },
     {
@@ -208,17 +219,17 @@ export function ChecklistsView({
       title: 'The Mines',
       subtitle: `${biomesCleared} / 5 biomes cleared`,
       pct: Math.round((biomesCleared / 5) * 100),
-      icons: ['⛏️', '♦️', '🔷', '💚', '🔥'],
+      icon: Pickaxe,
       complete: biomesCleared >= 5,
     },
     {
       key: 'quests',
       title: 'Town repairs',
-      subtitle: `${save.completedQuests.length} / ${MISTRIA_QUESTS.length}`,
+      subtitle: `${save.completedQuests.length} / ${MISTRIA_QUESTS.length} completed`,
       pct: Math.round(
         (save.completedQuests.length / Math.max(1, MISTRIA_QUESTS.length)) * 100
       ),
-      icons: ['📜', '🏡', '🎪', '🌿', '🔔'],
+      icon: Hammer,
       complete: save.completedQuests.length >= MISTRIA_QUESTS.length,
     },
     {
@@ -226,7 +237,7 @@ export function ChecklistsView({
       title: 'Tools & forge',
       subtitle: `${save.toolTiers.pickaxe} pickaxe · ${toolPct}%`,
       pct: toolPct,
-      icons: ['⚔️', '⛏️', '🪓', '💧', '🎣'],
+      icon: Wrench,
       complete: TOOL_KEYS.every((k) => save.toolTiers[k] === 'Mistril'),
     },
     {
@@ -236,15 +247,15 @@ export function ChecklistsView({
       pct: Math.round(
         (save.unlockedSpells.length / Math.max(1, DRAGON_SPELLS.length)) * 100
       ),
-      icons: ['🐉', '🌧️', '🌱', '🔥', '✨'],
+      icon: Sparkles,
       complete: save.unlockedSpells.length >= DRAGON_SPELLS.length,
     },
     {
       key: 'goals',
       title: 'My goals',
-      subtitle: `${goalsDone} / ${tasks.length} done`,
+      subtitle: `${goalsDone} / ${tasks.length} completed`,
       pct: tasks.length > 0 ? Math.round((goalsDone / tasks.length) * 100) : 0,
-      icons: ['✅', '📌', '🗓️', '⭐', '📝'],
+      icon: CheckSquare,
       complete: tasks.length > 0 && tasks.every((t) => t.done),
     },
   ];
@@ -252,60 +263,69 @@ export function ChecklistsView({
   if (!activeDetail) {
     return (
       <div className="stack-lg">
-        <header className="view-header">
-          <h1 className="page-title">Checklists</h1>
-          <p className="body-sm">
-            Track Museum wings, Mines depths, Town Repairs, Blacksmith tools,
-            Dragon magic, friendships, and personal goals.
-          </p>
+        <header className="view-header-bar">
+          <div className="view-header">
+            <h1 className="page-title">Checklists</h1>
+            <p className="body-sm">
+              Track Museum wings, Mines depths, Town Repairs, tools, Dragon
+              magic, friendships, and personal goals.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="m3-btn m3-btn-filled m3-btn-sm md-interactive"
+            onClick={onOpenNewGoal}
+          >
+            <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
+            <span>New goal</span>
+          </button>
         </header>
 
         <div className="checklists-grid">
-          {summaryCards.map((card) => (
-            <button
-              key={card.key}
-              type="button"
-              className={`checklist-summary-card md-interactive ${
-                card.complete ? 'complete' : ''
-              }`}
-              onClick={() => {
-                gridScrollYRef.current = window.scrollY;
-                setOnlyMissing(false);
-                setRomanceOnly(false);
-                setActiveDetail(card.key);
-              }}
-            >
-              <div className="checklist-icon-strip" aria-hidden="true">
-                {card.icons.map((emoji, i) => (
-                  <span
-                    key={`${card.key}-${i}`}
-                    className={`checklist-mini-icon ${i === 4 ? 'lit' : ''}`}
-                  >
-                    {emoji}
+          {summaryCards.map((card) => {
+            const CardIcon = card.icon;
+            return (
+              <button
+                key={card.key}
+                type="button"
+                className={`checklist-summary-card md-interactive ${
+                  card.complete ? 'complete' : ''
+                }`}
+                onClick={() => {
+                  gridScrollYRef.current = window.scrollY;
+                  setOnlyMissing(false);
+                  setRomanceOnly(false);
+                  setActiveDetail(card.key);
+                }}
+              >
+                <div className="checklist-card-top">
+                  <span className="event-icon-box" aria-hidden="true">
+                    <CardIcon size={18} />
                   </span>
-                ))}
-              </div>
-              <div className="stack-sm" style={{ gap: 6, width: '100%' }}>
-                <div className="checklist-card-meta">
-                  <div className="title-md">{card.title}</div>
-                  <div className="body-sm tabular-nums">{card.subtitle}</div>
+                  <span className="status-pill tabular-nums">{card.pct}%</span>
                 </div>
-                <div
-                  className="progress-track progress-track--thin"
-                  aria-hidden="true"
-                >
+                <div className="stack-sm" style={{ gap: 8, width: '100%' }}>
+                  <div className="checklist-card-meta">
+                    <div className="title-md">{card.title}</div>
+                    <div className="body-sm tabular-nums">{card.subtitle}</div>
+                  </div>
                   <div
-                    className="progress-fill"
-                    style={
-                      {
-                        '--progress': Math.min(1, Math.max(0, card.pct / 100)),
-                      } as CSSProperties
-                    }
-                  />
+                    className="progress-track progress-track--thin"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="progress-fill"
+                      style={
+                        {
+                          '--progress': Math.min(1, Math.max(0, card.pct / 100)),
+                        } as CSSProperties
+                      }
+                    />
+                  </div>
                 </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       </div>
     );
@@ -434,32 +454,39 @@ export function ChecklistsView({
 
       {/* All 34 Mistria Villagers */}
       {activeDetail === 'villagers' && (
-        <div className="stack-sm virtual-list">
+        <div className="villagers-grid">
           {VILLAGERS.filter((v) => !romanceOnly || v.romanceable).map((v) => {
             const hearts = save.villagerHearts[v.id] ?? 0;
             const gifted = giftedSet.has(v.id);
             const isSpouse = save.marriedTo === v.id;
             return (
-              <div
-                key={v.id}
-                className="feed-card stack-sm"
-                style={{ padding: '16px 18px' }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 8,
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span className="inline-avatar" style={{ margin: 0 }}>
-                      {v.name.charAt(0)}
-                    </span>
-                    <div>
+              <div key={v.id} className="villager-card">
+                <div className="villager-card-top">
+                  <div className="villager-card-identity">
+                    <VillagerAvatar
+                      id={v.id}
+                      name={v.name}
+                      size="md"
+                      accentColor={v.accentColor}
+                    />
+                    <div className="feed-row-content">
                       <div className="title-sm">
-                        {v.name} {isSpouse ? '♥' : v.romanceable ? '✦' : ''}
+                        {v.name}
+                        {isSpouse ? (
+                          <span
+                            className="status-pill status-pill--accent"
+                            style={{ marginLeft: 6 }}
+                          >
+                            Spouse
+                          </span>
+                        ) : v.romanceable ? (
+                          <span
+                            className="subtle-badge"
+                            style={{ marginLeft: 6 }}
+                          >
+                            Romance
+                          </span>
+                        ) : null}
                       </div>
                       <div className="body-sm">
                         {v.role} · {v.birthdaySeason} {v.birthdayDay}

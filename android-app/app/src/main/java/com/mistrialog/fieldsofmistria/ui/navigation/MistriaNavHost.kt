@@ -107,10 +107,8 @@ fun MistriaAppShell(
     var showChatSheet by rememberSaveable { mutableStateOf(false) }
     var autoStartVoiceChat by rememberSaveable { mutableStateOf(false) }
 
-    val showGoalFab = currentRoute == MistriaTab.HOME.route || currentRoute == MistriaTab.CHECKLISTS.route
-
     Box(modifier = Modifier.fillMaxSize()) {
-        // Full-bleed true edge-to-edge Caldarus atmospheric backdrop behind status & nav bars
+        // Full-bleed edge-to-edge restrained backdrop behind status & nav bars
         MistriaBackdrop(season = uiState.activeSave.season)
 
         Scaffold(
@@ -119,70 +117,51 @@ fun MistriaAppShell(
             floatingActionButton = {
                 val glass = LocalMistriaGlass.current
                 val scheme = MaterialTheme.colorScheme
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                // Single compact Ask Caldarus + Voice Mic pill visible on every tab
+                Surface(
+                    shape = CircleShape,
+                    color = glass.glassSurfaceElevated,
+                    border = BorderStroke(1.dp, glass.glassBorder),
+                    shadowElevation = 4.dp,
                 ) {
-                    if (showGoalFab) {
-                        SmallFloatingActionButton(
-                            onClick = { showGoalSheet = true },
-                            containerColor = glass.glassSurfaceElevated,
-                            contentColor = scheme.onSurface,
-                            shape = CircleShape,
+                    Row(
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    autoStartVoiceChat = false
+                                    showChatSheet = true
+                                }
+                                .padding(1.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = "Add new goal",
+                            VillagerAvatarBadge(
+                                name = "Caldarus",
+                                villagerId = "caldarus",
+                                accentHex = "#2ea86f",
+                                size = 34.dp,
                             )
                         }
-                    }
-
-                    // Global Ask Caldarus + Voice Mic pill visible on every tab
-                    Surface(
-                        shape = CircleShape,
-                        color = glass.glassSurfaceElevated,
-                        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.5f)),
-                        shadowElevation = 8.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(scheme.primary)
+                                .clickable {
+                                    autoStartVoiceChat = true
+                                    showChatSheet = true
+                                },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        autoStartVoiceChat = false
-                                        showChatSheet = true
-                                    }
-                                    .padding(2.dp),
-                            ) {
-                                VillagerAvatarBadge(
-                                    name = "Caldarus",
-                                    villagerId = "caldarus",
-                                    accentHex = "#2ea86f",
-                                    size = 36.dp,
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(scheme.primary)
-                                    .clickable {
-                                        autoStartVoiceChat = true
-                                        showChatSheet = true
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Mic,
-                                    contentDescription = "Speak to Caldarus",
-                                    tint = scheme.onPrimary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = "Speak to Caldarus",
+                                tint = scheme.onPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }
@@ -221,6 +200,7 @@ fun MistriaAppShell(
                         onStepDay = viewModel::stepDay,
                         onUpdateDate = viewModel::updateDate,
                         onOpenSaveManager = { showSaveSheet = true },
+                        onOpenNewGoal = { showGoalSheet = true },
                         onOpenCaldarusChat = {
                             autoStartVoiceChat = false
                             showChatSheet = true
@@ -335,24 +315,25 @@ private fun FloatingGlassBottomBar(
 ) {
     val glass = LocalMistriaGlass.current
     val scheme = MaterialTheme.colorScheme
+    val barBg = if (glass.isDark) Color(0xFF0F1B16) else Color(0xFFFAFCFB)
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = barBg,
+        shadowElevation = 0.dp,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = glass.glassSurfaceElevated,
-            border = BorderStroke(1.dp, glass.glassBorder),
-            shadowElevation = 10.dp,
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(glass.glassBorder),
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                    .navigationBarsPadding()
+                    .padding(horizontal = 6.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -372,7 +353,7 @@ private fun FloatingGlassBottomBar(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -384,8 +365,8 @@ private fun FloatingGlassBottomBar(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(52.dp)
-                                .height(30.dp)
+                                .width(46.dp)
+                                .height(28.dp)
                                 .clip(CircleShape)
                                 .background(pillColor),
                             contentAlignment = Alignment.Center,
@@ -394,7 +375,7 @@ private fun FloatingGlassBottomBar(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
                                 tint = iconTint,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(19.dp),
                             )
                         }
                         Text(

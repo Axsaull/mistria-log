@@ -88,14 +88,14 @@ fun AssistantScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "asst_header", contentType = "header") {
-            SectionHeader(title = "Mistria Assistant", trailing = "Native v2.3.0")
+            SectionHeader(title = "Mistria Assistant", trailing = "Native v2.4.0")
         }
 
         // Ask Caldarus (Gemini AI) Hero Card
         item(key = "asst_caldarus_ai", contentType = "caldarus_ai") {
             GlassCard(
                 elevated = true,
-                cornerRadius = 24.dp,
+                cornerRadius = 18.dp,
                 onClick = onOpenCaldarusChat,
             ) {
                 Column(
@@ -113,14 +113,14 @@ fun AssistantScreen(
                             name = "Caldarus",
                             villagerId = "caldarus",
                             accentHex = "#2ea86f",
-                            size = 54.dp,
+                            size = 50.dp,
                         )
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Text(
-                                text = "✨ Ask Caldarus",
+                                text = "Ask Caldarus",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = scheme.onSurface,
                             )
@@ -137,18 +137,18 @@ fun AssistantScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Surface(
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(10.dp),
                             color = if (hasGeminiKey) glass.glassCompleteBg else scheme.tertiaryContainer,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(CircleShape)
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { showKeyDialog = true },
                         ) {
                             Text(
-                                text = if (hasGeminiKey) "🔑 Key saved on device ✓" else "🔑 Tap to add Gemini API Key",
+                                text = if (hasGeminiKey) "Gemini API key saved" else "Add Gemini API key",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (hasGeminiKey) glass.glassCompleteFg else scheme.onTertiaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                             )
                         }
                         FilledTonalButton(onClick = onOpenCaldarusChat) {
@@ -161,11 +161,11 @@ fun AssistantScreen(
 
         // Elevated Town Rank Card
         item(key = "asst_town_rank", contentType = "town_rank") {
-            GlassCard(elevated = true, cornerRadius = 24.dp) {
+            GlassCard(elevated = true, cornerRadius = 18.dp) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Row(
@@ -174,31 +174,27 @@ fun AssistantScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(60.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(scheme.primary, scheme.secondary)
-                                    )
-                                )
-                                .border(2.dp, glass.glassHighlightTop, CircleShape),
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(scheme.primaryContainer)
+                                .border(1.dp, glass.glassCompleteBorder, RoundedCornerShape(14.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = rank.rankShort,
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = scheme.onPrimary,
+                                color = scheme.onPrimaryContainer,
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${rank.rankName} Star Town",
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.titleLarge,
                                 color = scheme.onSurface,
                             )
                             Text(
-                                text = "Renown Index ${rank.rankLevel}/100 • ${rank.nextRankLabel}",
+                                text = "Renown Index ${rank.rankLevel}/100 · ${rank.nextRankLabel}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                             )

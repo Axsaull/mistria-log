@@ -5,25 +5,41 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type TouchEvent,
 } from 'react';
 import {
   Calendar,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Flag,
   Gift,
   Heart,
-  Play,
+  Landmark,
+  Plus,
+  Shield,
   Sparkles,
+  Store,
+  Sun,
+  Trophy,
+  Wrench,
   X,
 } from 'lucide-react';
-import { FESTIVALS, SEASONS, VILLAGERS } from '../data/mistriaData';
+import {
+  FESTIVALS,
+  MISTRIA_QUESTS,
+  MUSEUM_ITEMS,
+  SEAL_GROUPS,
+  SEASONS,
+  VILLAGERS,
+} from '../data/mistriaData';
 import type { FarmSave, Season, SeasonalTask, VillagerInfo } from '../types';
 import { getDayOfWeek } from '../utils/itemIcons';
 import { hapticBoundary, hapticConfirm, hapticTick } from '../utils/haptics';
 import { calculateTownRank, getSeasonalHighlights } from '../utils/progress';
 import { GlassDialog } from './GlassDialog';
+import { VillagerAvatar } from './VillagerAvatar';
 
 interface HomeViewProps {
   save: FarmSave;
@@ -32,6 +48,7 @@ interface HomeViewProps {
   onStepDay: (delta: -1 | 1) => void;
   onUpdateDate: (patch: { year?: number; season?: Season; day?: number }) => void;
   onOpenSaveModal: () => void;
+  onOpenNewGoal: () => void;
   onToggleSealItem: (itemId: string) => void;
   onToggleTask: (task: SeasonalTask) => void;
   onSetHearts: (villagerId: string, hearts: number) => void;
@@ -83,6 +100,7 @@ export function HomeView({
   onStepDay,
   onUpdateDate,
   onOpenSaveModal,
+  onOpenNewGoal,
   onToggleSealItem,
   onToggleTask,
   onSetHearts,
@@ -174,14 +192,14 @@ export function HomeView({
     nodes.forEach((el) => {
       el.getAnimations().forEach((anim) => anim.cancel());
       const isDateHeader = el.classList.contains('day-slide-content--header');
-      const offset = (isDateHeader ? 20 : 34) * dir;
+      const offset = (isDateHeader ? 16 : 24) * dir;
       el.animate(
         [
-          { transform: `translate3d(${offset}px, 0, 0)`, opacity: 0.2 },
+          { transform: `translate3d(${offset}px, 0, 0)`, opacity: 0.35 },
           { transform: 'translate3d(0, 0, 0)', opacity: 1 },
         ],
         {
-          duration: isDateHeader ? 200 : 230,
+          duration: isDateHeader ? 180 : 210,
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         }
       );
@@ -366,6 +384,16 @@ export function HomeView({
     [save.villagerGiftedToday]
   );
 
+  const totalSealItems = useMemo(
+    () =>
+      SEAL_GROUPS.reduce(
+        (sum, group) =>
+          sum + group.bundles.reduce((bSum, b) => bSum + b.items.length, 0),
+        0
+      ),
+    []
+  );
+
   const {
     todayBirthdays,
     tomorrowBirthdays,
@@ -392,7 +420,7 @@ export function HomeView({
             (v) => v.birthdaySeason === save.season && v.birthdayDay > save.day + 1
           )
             .sort((a, b) => a.birthdayDay - b.birthdayDay)
-            .slice(0, 2)
+            .slice(0, 3)
         : [];
 
     const festToday = FESTIVALS.find(
@@ -438,6 +466,32 @@ export function HomeView({
     [tasks, save.season]
   );
 
+  const birthdayEntries = useMemo(() => {
+    if (todayBirthdays.length > 0) {
+      return todayBirthdays.map((v) => ({
+        villager: v,
+        badge: 'Today',
+        highlight: true,
+      }));
+    }
+    if (tomorrowBirthdays.length > 0) {
+      return tomorrowBirthdays.map((v) => ({
+        villager: v,
+        badge: 'Tomorrow',
+        highlight: true,
+      }));
+    }
+    return laterBirthdays.map((v) => ({
+      villager: v,
+      badge: `${v.birthdaySeason.slice(0, 3)} ${v.birthdayDay} · +${v.birthdayDay - save.day}d`,
+      highlight: false,
+    }));
+  }, [todayBirthdays, tomorrowBirthdays, laterBirthdays, save.day]);
+
+  const sealPct = Math.round(
+    (save.completedSeals.length / Math.max(1, totalSealItems)) * 100
+  );
+
   return (
     <>
       <div
@@ -448,64 +502,81 @@ export function HomeView({
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
       >
-        {/* Floating Atmospheric Glass Daily Header */}
+        {/* Top Command Header */}
         <header className="home-header">
-          <button
-            type="button"
-            className="farm-avatar-btn md-interactive"
-            aria-label={`Manage farm save: ${save.farmName}`}
-            title={`${save.farmName} (Year ${save.year})`}
-            onClick={onOpenSaveModal}
-          >
-            🐉
-          </button>
-
-          <button
-            type="button"
-            id="open-calendar-btn"
-            className="home-date-trigger md-interactive"
-            onClick={openCalendarModal}
-          >
-            <div className="day-slide-content day-slide-content--header">
-              <h1 className="home-date-title tabular-nums">
-                <span>
-                  {save.season} {save.day}
-                </span>
-                <Calendar
-                  size={17}
-                  className="home-date-cal-icon"
-                  aria-hidden="true"
-                />
-              </h1>
-              <span className="home-date-weekday tabular-nums">
-                {weekday} · Year {save.year}
-                <span className="home-date-farm-meta">
-                  {' '}
-                  · {save.farmName} · {rank.rankName} Rank
-                </span>
+          <div className="home-header-left">
+            <button
+              type="button"
+              className="mobile-farm-chip md-interactive"
+              aria-label={`Manage farm save: ${save.farmName}`}
+              onClick={onOpenSaveModal}
+            >
+              <span className="mobile-farm-rank tabular-nums">
+                {rank.rankShort}
               </span>
-              <span className="sr-only"> — Open calendar</span>
-            </div>
-          </button>
+              <span className="mobile-farm-name">{save.farmName}</span>
+            </button>
+
+            <button
+              type="button"
+              id="open-calendar-btn"
+              className="home-date-trigger md-interactive"
+              onClick={openCalendarModal}
+            >
+              <div className="day-slide-content day-slide-content--header">
+                <h1 className="home-date-title tabular-nums">
+                  <span>
+                    {save.season} {save.day}, Year {save.year}
+                  </span>
+                  <Calendar
+                    size={16}
+                    className="home-date-cal-icon"
+                    aria-hidden="true"
+                  />
+                </h1>
+                <span className="home-date-weekday">
+                  {weekday}
+                  <span className="home-date-farm-meta">
+                    {' '}
+                    · {save.farmName}
+                  </span>{' '}
+                  · {rank.rankName} Star
+                </span>
+                <span className="sr-only"> — Open calendar</span>
+              </div>
+            </button>
+          </div>
 
           <div className="day-nav-controls">
+            <div className="day-stepper-group" role="group" aria-label="Change day">
+              <button
+                type="button"
+                className="day-step-btn md-interactive"
+                aria-label="Previous day"
+                disabled={isAtFirstDay}
+                onClick={() => stepDayNow(-1, true)}
+              >
+                <ChevronLeft size={17} strokeWidth={2.2} />
+              </button>
+              <button
+                type="button"
+                className="day-step-btn day-step-btn--next md-interactive"
+                aria-label="Next day"
+                onClick={() => stepDayNow(1, true)}
+              >
+                <span>Next day</span>
+                <ChevronRight size={16} strokeWidth={2.2} />
+              </button>
+            </div>
+
             <button
               type="button"
-              className="day-circle-btn md-interactive"
-              aria-label="Previous day"
-              disabled={isAtFirstDay}
-              onClick={() => stepDayNow(-1, true)}
+              id="home-add-goal-btn"
+              className="m3-btn m3-btn-filled m3-btn-sm md-interactive"
+              onClick={onOpenNewGoal}
             >
-              <ChevronLeft size={20} strokeWidth={2.4} />
-            </button>
-            <button
-              type="button"
-              className="day-next-pill md-interactive"
-              aria-label="Next day"
-              onClick={() => stepDayNow(1, true)}
-            >
-              <Play size={12} fill="currentColor" />
-              <span>Next</span>
+              <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
+              <span>New goal</span>
             </button>
           </div>
         </header>
@@ -517,304 +588,351 @@ export function HomeView({
           aria-hidden="true"
         />
 
-        <div className="stack-lg home-feed-track">
-          {/* Birthdays */}
-          <section className="feed-section" aria-label="Birthdays">
-            <h2 className="section-heading day-slide-content day-slide-content--heading">
-              Birthdays
-            </h2>
-            <div className="feed-card">
-              <div className="day-slide-content">
-                {todayBirthdays.map((v) => (
-                  <button
-                    key={`today-${v.id}`}
-                    type="button"
-                    className="feed-row md-interactive"
-                    onClick={() => setSelectedVillager(v)}
-                  >
-                    <span>
-                      <span className="highlight-text">Today</span> is the
-                      birthday of{' '}
-                      <span className="inline-avatar" aria-hidden="true">
-                        {v.name.charAt(0)}
-                      </span>{' '}
-                      <strong>{v.name}</strong> · Easy gift: {v.easyGift}
-                    </span>
-                  </button>
-                ))}
+        {/* At-a-Glance KPI Summary Row */}
+        <section className="kpi-grid" aria-label="Farm progress overview">
+          <div className="kpi-card">
+            <div className="kpi-card-top">
+              <span className="kpi-label">Town rank</span>
+              <Trophy size={16} className="kpi-icon" aria-hidden="true" />
+            </div>
+            <div className="kpi-value tabular-nums">{rank.rankName} Star</div>
+            <div className="kpi-meta tabular-nums">
+              Lvl {rank.rankLevel}/100 · {rank.nextRankLabel.replace('Next: ', '')}
+            </div>
+            <div className="progress-track progress-track--thin" aria-hidden="true">
+              <div
+                className="progress-fill"
+                style={{ '--progress': rank.overallPercent / 100 } as CSSProperties}
+              />
+            </div>
+          </div>
 
-                {tomorrowBirthdays.map((v) => (
-                  <button
-                    key={`tmrw-${v.id}`}
-                    type="button"
-                    className="feed-row md-interactive"
-                    onClick={() => setSelectedVillager(v)}
-                  >
-                    <span>
-                      <span className="highlight-text">Tomorrow</span> is the
-                      birthday of{' '}
-                      <span className="inline-avatar" aria-hidden="true">
-                        {v.name.charAt(0)}
-                      </span>{' '}
-                      <strong>{v.name}</strong> · Easy gift: {v.easyGift}
-                    </span>
-                  </button>
-                ))}
+          <div className="kpi-card">
+            <div className="kpi-card-top">
+              <span className="kpi-label">Seals & sets</span>
+              <Shield size={16} className="kpi-icon" aria-hidden="true" />
+            </div>
+            <div className="kpi-value tabular-nums">
+              {save.completedSeals.length} / {totalSealItems}
+            </div>
+            <div className="kpi-meta tabular-nums">
+              {seasonalSealItemsNeeded.length} open in {save.season}
+            </div>
+            <div className="progress-track progress-track--thin" aria-hidden="true">
+              <div
+                className="progress-fill"
+                style={{ '--progress': sealPct / 100 } as CSSProperties}
+              />
+            </div>
+          </div>
 
-                {laterBirthdays.map((v) => (
-                  <button
-                    key={`soon-${v.id}`}
-                    type="button"
-                    className="feed-row md-interactive"
-                    onClick={() => setSelectedVillager(v)}
-                  >
-                    <span>
-                      <span className="highlight-text tabular-nums">
-                        In {v.birthdayDay - save.day} days
-                      </span>{' '}
-                      ({v.birthdaySeason} {v.birthdayDay}) is the birthday of{' '}
-                      <span className="inline-avatar" aria-hidden="true">
-                        {v.name.charAt(0)}
-                      </span>{' '}
-                      <strong>{v.name}</strong>
-                    </span>
-                  </button>
-                ))}
+          <div className="kpi-card">
+            <div className="kpi-card-top">
+              <span className="kpi-label">Museum wings</span>
+              <Landmark size={16} className="kpi-icon" aria-hidden="true" />
+            </div>
+            <div className="kpi-value tabular-nums">
+              {save.donatedMuseum.length} / {MUSEUM_ITEMS.length}
+            </div>
+            <div className="kpi-meta tabular-nums">
+              {rank.museumPercent}% across 4 wings
+            </div>
+            <div className="progress-track progress-track--thin" aria-hidden="true">
+              <div
+                className="progress-fill"
+                style={{ '--progress': rank.museumPercent / 100 } as CSSProperties}
+              />
+            </div>
+          </div>
 
-                {todayBirthdays.length === 0 &&
-                  tomorrowBirthdays.length === 0 &&
-                  laterBirthdays.length === 0 && (
+          <div className="kpi-card">
+            <div className="kpi-card-top">
+              <span className="kpi-label">Town repairs</span>
+              <Wrench size={16} className="kpi-icon" aria-hidden="true" />
+            </div>
+            <div className="kpi-value tabular-nums">
+              {save.completedQuests.length} / {MISTRIA_QUESTS.length}
+            </div>
+            <div className="kpi-meta tabular-nums">
+              {activeGoals.length} {activeGoals.length === 1 ? 'goal' : 'goals'} in {save.season}
+            </div>
+            <div className="progress-track progress-track--thin" aria-hidden="true">
+              <div
+                className="progress-fill"
+                style={{ '--progress': rank.repairsPercent / 100 } as CSSProperties}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Main 2-Column Dashboard Content */}
+        <div className="dashboard-columns home-feed-track">
+          {/* Primary Column: Seasonal Seals & Active Goals */}
+          <div className="dashboard-col-main">
+            {/* Seasonal Seals & Sets */}
+            <section className="feed-section" aria-label="Seals and Seasonal Sets">
+              <div className="section-header-row">
+                <h2 className="section-heading day-slide-content day-slide-content--heading">
+                  {save.season} seals & sets
+                </h2>
+                <span className="section-count tabular-nums">
+                  {seasonalSealItemsNeeded.length} remaining
+                </span>
+              </div>
+              <div className="feed-card">
+                <div className="day-slide-content">
+                  {seasonalSealItemsNeeded.length > 0 ? (
+                    seasonalSealItemsNeeded.slice(0, 6).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="feed-row md-interactive"
+                        onClick={() => onToggleSealItem(item.id)}
+                      >
+                        <span className="check-circle" aria-hidden="true" />
+                        <div className="feed-row-content">
+                          <div className="feed-row-title-line">
+                            <span className="title-sm">{item.name}</span>
+                            <span className="subtle-badge">{item.bundleName}</span>
+                          </div>
+                          <span className="body-sm">{item.source}</span>
+                        </div>
+                      </button>
+                    ))
+                  ) : (
                     <div className="feed-row">
-                      <span className="body-md">
+                      <span className="body-sm">
+                        All {save.season} seal and seasonal set items are complete.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* Active Goals */}
+            <section className="feed-section" aria-label="Active Goals">
+              <div className="section-header-row">
+                <h2 className="section-heading day-slide-content day-slide-content--heading">
+                  Active goals
+                </h2>
+                <button
+                  type="button"
+                  className="inline-action-link"
+                  onClick={onOpenNewGoal}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                  <span>Add goal</span>
+                </button>
+              </div>
+              <div className="feed-card">
+                <div className="day-slide-content">
+                  {activeGoals.length > 0 ? (
+                    activeGoals.slice(0, 5).map((task) => (
+                      <button
+                        key={task.id}
+                        type="button"
+                        className="feed-row md-interactive"
+                        onClick={() => onToggleTask(task)}
+                      >
+                        <span className="check-circle" aria-hidden="true" />
+                        <div className="feed-row-content">
+                          <div className="feed-row-title-line">
+                            <span className="title-sm">{task.title}</span>
+                            <span className="subtle-badge">{task.category}</span>
+                          </div>
+                          {task.notes && (
+                            <span className="body-sm">{task.notes}</span>
+                          )}
+                        </div>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="feed-row">
+                      <span className="body-sm">
+                        No open goals for {save.season}. Add a reminder to track crops, gifts, or mine runs.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* Secondary Column: Birthdays, Daily Schedule & Festivals */}
+          <div className="dashboard-col-side">
+            {/* Birthdays */}
+            <section className="feed-section" aria-label="Birthdays">
+              <div className="section-header-row">
+                <h2 className="section-heading day-slide-content day-slide-content--heading">
+                  Birthdays
+                </h2>
+                <span className="section-count tabular-nums">
+                  {todayBirthdays.length > 0
+                    ? 'Today'
+                    : tomorrowBirthdays.length > 0
+                      ? 'Tomorrow'
+                      : `${birthdayEntries.length} upcoming`}
+                </span>
+              </div>
+              <div className="feed-card">
+                <div className="day-slide-content">
+                  {birthdayEntries.length > 0 ? (
+                    birthdayEntries.map(({ villager, badge, highlight }) => (
+                      <button
+                        key={villager.id}
+                        type="button"
+                        className="feed-row md-interactive"
+                        onClick={() => setSelectedVillager(villager)}
+                      >
+                        <VillagerAvatar
+                          id={villager.id}
+                          name={villager.name}
+                          size="md"
+                          accentColor={villager.accentColor}
+                        />
+                        <div className="feed-row-content">
+                          <span className="title-sm">{villager.name}</span>
+                          <span className="body-sm">
+                            Easy gift: {villager.easyGift}
+                          </span>
+                        </div>
+                        <span
+                          className={`status-pill tabular-nums ${
+                            highlight ? 'status-pill--accent' : ''
+                          }`}
+                        >
+                          {badge}
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="feed-row">
+                      <span className="body-sm">
                         No more birthdays left in {save.season}.
                       </span>
                     </div>
                   )}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          {/* Weekly Town Events: Friday Night at the Inn & Saturday Market */}
-          {(isFridayInn || isSaturdayMarket || isWeekendDate) && (
-            <section className="feed-section" aria-label="Town Events">
-              <h2 className="section-heading day-slide-content day-slide-content--heading">
-                Mistria weekly events
-              </h2>
+            {/* Daily Town Schedule & Festivals */}
+            <section className="feed-section" aria-label="Today in Mistria">
+              <div className="section-header-row">
+                <h2 className="section-heading day-slide-content day-slide-content--heading">
+                  Schedule & festivals
+                </h2>
+                <span className="section-count">{weekday}</span>
+              </div>
               <div className="feed-card">
                 <div className="day-slide-content">
                   {isFridayInn && (
-                    <div
-                      className="feed-row"
-                      style={{ alignItems: 'flex-start' }}
-                    >
-                      <div className="event-icon-box" aria-hidden="true">
-                        🍺
-                      </div>
-                      <div className="stack-sm" style={{ gap: 2 }}>
-                        <div>
-                          <span className="highlight-text">
-                            Friday Night at the Inn
-                          </span>{' '}
-                          at Sleeping Dragon Inn
+                    <div className="feed-row feed-row--top">
+                      <span className="event-icon-box" aria-hidden="true">
+                        <Sparkles size={17} />
+                      </span>
+                      <div className="feed-row-content">
+                        <div className="feed-row-title-line">
+                          <span className="title-sm">Friday Night at the Inn</span>
+                          <span className="status-pill status-pill--accent">
+                            Tonight
+                          </span>
                         </div>
                         <span className="body-sm">
-                          5pm–midnight · Catch unique group storylines, tabletop
-                          campaigns, & chat with the whole town at once
+                          Sleeping Dragon Inn (5pm–midnight) · Group storylines & multi-gifting.
                         </span>
                       </div>
                     </div>
                   )}
 
                   {isSaturdayMarket && (
-                    <div
-                      className="feed-row"
-                      style={{ alignItems: 'flex-start' }}
-                    >
-                      <div className="event-icon-box" aria-hidden="true">
-                        🎪
-                      </div>
-                      <div className="stack-sm" style={{ gap: 2 }}>
-                        <div>
-                          <span className="highlight-text">
-                            Saturday Market
-                          </span>{' '}
-                          is open in Town Square
+                    <div className="feed-row feed-row--top">
+                      <span className="event-icon-box" aria-hidden="true">
+                        <Store size={17} />
+                      </span>
+                      <div className="feed-row-content">
+                        <div className="feed-row-title-line">
+                          <span className="title-sm">Saturday Market</span>
+                          <span className="status-pill status-pill--accent">
+                            All day
+                          </span>
                         </div>
                         <span className="body-sm">
-                          Darcy’s coffee & sweets, Merri’s furniture, Louis’s
-                          clothes, Vera’s salon, plus unlockable stalls (after
-                          Repair the Bridge)
+                          Mistria Town Square · Darcy, Merri, Louis, Vera & unlockable stalls.
                         </span>
                       </div>
                     </div>
                   )}
 
                   {isWeekendDate && (
-                    <div
-                      className="feed-row"
-                      style={{ alignItems: 'flex-start' }}
-                    >
-                      <div className="event-icon-box" aria-hidden="true">
-                        💐
-                      </div>
-                      <div className="stack-sm" style={{ gap: 2 }}>
-                        <div>
-                          <span className="highlight-text">
-                            Weekend Date Window
-                          </span>
+                    <div className="feed-row feed-row--top">
+                      <span className="event-icon-box" aria-hidden="true">
+                        <Heart size={17} />
+                      </span>
+                      <div className="feed-row-content">
+                        <div className="feed-row-title-line">
+                          <span className="title-sm">Weekend Date Window</span>
+                          <span className="status-pill">Sat & Sun</span>
                         </div>
                         <span className="body-sm">
-                          Saturdays & Sundays let you take romance candidates on
-                          scheduled dates for bonus heart points
+                          Invite 8+ heart romance candidates on scheduled dates for bonus hearts.
                         </span>
                       </div>
                     </div>
                   )}
-                </div>
-              </div>
-            </section>
-          )}
 
-          {/* Seasonal Festivals & Contest Prep */}
-          {(todayFestival || prepFestival || nextFestival) && (
-            <section className="feed-section" aria-label="Mistria Festivals">
-              <h2 className="section-heading day-slide-content day-slide-content--heading">
-                {todayFestival
-                  ? 'Festival today'
-                  : prepFestival
-                    ? 'Festival gathering active'
-                    : 'Upcoming festival'}
-              </h2>
-              <div className="feed-card">
-                <div className="day-slide-content">
-                  {todayFestival ? (
-                    <div
-                      className="feed-row"
-                      style={{ alignItems: 'flex-start' }}
-                    >
-                      <div className="event-icon-box" aria-hidden="true">
-                        🎉
-                      </div>
-                      <div className="stack-sm" style={{ gap: 2 }}>
-                        <div>
-                          <span className="highlight-text">
-                            {todayFestival.name}
-                          </span>{' '}
-                          at {todayFestival.location}
-                        </div>
-                        <span className="body-sm">{todayFestival.tip}</span>
-                      </div>
-                    </div>
-                  ) : prepFestival ? (
-                    <div
-                      className="feed-row"
-                      style={{ alignItems: 'flex-start' }}
-                    >
-                      <div className="event-icon-box" aria-hidden="true">
-                        🌟
-                      </div>
-                      <div className="stack-sm" style={{ gap: 2 }}>
-                        <div>
-                          <span className="highlight-text">
-                            {prepFestival.name}
-                          </span>{' '}
-                          on {prepFestival.season} {prepFestival.day}
-                        </div>
+                  {!isFridayInn && !isSaturdayMarket && !isWeekendDate && (
+                    <div className="feed-row feed-row--top">
+                      <span className="event-icon-box" aria-hidden="true">
+                        <Sun size={17} />
+                      </span>
+                      <div className="feed-row-content">
+                        <span className="title-sm">Calm Mistria Day</span>
                         <span className="body-sm">
-                          {prepFestival.prepNote ?? prepFestival.tip}
+                          Tend crops, gift favorite items, and check Balor’s Wagon before heading into the Mines.
                         </span>
                       </div>
                     </div>
-                  ) : (
-                    nextFestival && (
-                      <div
-                        className="feed-row"
-                        style={{ alignItems: 'flex-start' }}
-                      >
-                        <div className="event-icon-box" aria-hidden="true">
-                          🏮
-                        </div>
-                        <div className="stack-sm" style={{ gap: 2 }}>
-                          <div>
-                            <span className="highlight-text">
-                              {nextFestival.name}
-                            </span>{' '}
-                            on {nextFestival.season} {nextFestival.day}
+                  )}
+
+                  {(todayFestival || prepFestival || nextFestival) && (() => {
+                    const fest = todayFestival ?? prepFestival ?? nextFestival!;
+                    const badgeLabel = todayFestival
+                      ? 'Today'
+                      : prepFestival
+                        ? `${fest.season.slice(0, 3)} ${fest.day} · Prep`
+                        : `${fest.season.slice(0, 3)} ${fest.day} · +${fest.day - save.day}d`;
+                    return (
+                      <div className="feed-row feed-row--top">
+                        <span className="event-icon-box" aria-hidden="true">
+                          <CalendarDays size={17} />
+                        </span>
+                        <div className="feed-row-content">
+                          <div className="feed-row-title-line">
+                            <span className="title-sm">{fest.name}</span>
+                            <span
+                              className={`status-pill tabular-nums ${
+                                todayFestival || prepFestival
+                                  ? 'status-pill--warn'
+                                  : ''
+                              }`}
+                            >
+                              {badgeLabel}
+                            </span>
                           </div>
                           <span className="body-sm">
-                            {nextFestival.location} · {nextFestival.tip}
+                            {fest.location} ·{' '}
+                            {prepFestival?.prepNote ?? fest.tip}
                           </span>
                         </div>
                       </div>
-                    )
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
             </section>
-          )}
-
-          {/* Active Custom Goals */}
-          {activeGoals.length > 0 && (
-            <section className="feed-section" aria-label="Today's Goals">
-              <h2 className="section-heading day-slide-content day-slide-content--heading">
-                Goals
-              </h2>
-              <div className="feed-card">
-                <div className="day-slide-content">
-                  {activeGoals.slice(0, 5).map((task) => (
-                    <button
-                      key={task.id}
-                      type="button"
-                      className="feed-row md-interactive"
-                      onClick={() => onToggleTask(task)}
-                    >
-                      <span className="check-circle" aria-hidden="true" />
-                      <div className="stack-sm" style={{ gap: 2, flex: 1 }}>
-                        <span className="title-sm">{task.title}</span>
-                        <span className="body-sm">
-                          {task.notes
-                            ? `${task.notes} · ${task.category}`
-                            : task.category}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* Seasonal Seal & Legendary Reminders */}
-          {seasonalSealItemsNeeded.length > 0 && (
-            <section className="feed-section" aria-label="Seals and Seasonal Sets">
-              <h2 className="section-heading tabular-nums day-slide-content day-slide-content--heading">
-                {save.season} seals & sets ({seasonalSealItemsNeeded.length} left)
-              </h2>
-              <div className="feed-card">
-                <div className="day-slide-content">
-                  {seasonalSealItemsNeeded.slice(0, 4).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className="feed-row md-interactive"
-                      onClick={() => onToggleSealItem(item.id)}
-                    >
-                      <span className="check-circle" aria-hidden="true">
-                        <Sparkles size={12} opacity={0.55} />
-                      </span>
-                      <div className="stack-sm" style={{ gap: 2, flex: 1 }}>
-                        <span>
-                          <span className="highlight-text">{item.name}</span> ·{' '}
-                          {item.bundleName}
-                        </span>
-                        <span className="body-sm">{item.source}</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
+          </div>
         </div>
       </div>
 
@@ -957,17 +1075,12 @@ export function HomeView({
             <div className="sheet-handle" aria-hidden="true" />
             <div className="dialog-header-row">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span
-                  className="inline-avatar"
-                  style={{
-                    width: 44,
-                    height: 44,
-                    fontSize: '1.1rem',
-                    margin: 0,
-                  }}
-                >
-                  {selectedVillager.name.charAt(0)}
-                </span>
+                <VillagerAvatar
+                  id={selectedVillager.id}
+                  name={selectedVillager.name}
+                  size="lg"
+                  accentColor={selectedVillager.accentColor}
+                />
                 <div>
                   <h2 id="villager-sheet-title" className="section-heading">
                     {selectedVillager.name}

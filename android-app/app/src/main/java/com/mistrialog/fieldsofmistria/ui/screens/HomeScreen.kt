@@ -35,12 +35,18 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.LocalBar
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -82,6 +89,10 @@ import com.mistrialog.fieldsofmistria.data.model.FestivalData
 import com.mistrialog.fieldsofmistria.data.model.MistriaConstants
 import com.mistrialog.fieldsofmistria.data.model.SealItemData
 import com.mistrialog.fieldsofmistria.data.model.VillagerData
+import com.mistrialog.fieldsofmistria.data.model.cleanGrowthSummary
+import com.mistrialog.fieldsofmistria.data.model.cleanNote
+import com.mistrialog.fieldsofmistria.data.model.formattedProfit
+import com.mistrialog.fieldsofmistria.data.model.seasonNetProfit
 import com.mistrialog.fieldsofmistria.ui.components.CheckableGlassRow
 import com.mistrialog.fieldsofmistria.ui.components.GlassCard
 import com.mistrialog.fieldsofmistria.ui.components.SectionHeader
@@ -127,10 +138,10 @@ private fun performSubtleDayHaptic(view: View) {
 
 private data class WeeklyEventItem(
     val id: String,
-    val emoji: String,
+    val icon: ImageVector,
     val title: String,
     val detail: String,
-    val badge: String,
+    val badge: String?,
 )
 
 private data class SeasonalSealEntry(
@@ -147,6 +158,7 @@ fun HomeScreen(
     @Suppress("UNUSED_PARAMETER") onStepDay: (Int) -> Unit,
     onUpdateDate: (Int, String, Int) -> Unit,
     onOpenSaveManager: () -> Unit,
+    onOpenNewGoal: () -> Unit,
     onOpenCaldarusChat: () -> Unit,
     onToggleSealItem: (String) -> Unit,
     onToggleGoal: (CustomGoalEntity) -> Unit,
@@ -267,6 +279,7 @@ fun HomeScreen(
                 onNextDay = { animateToOffset(1) },
                 onOpenCalendar = { showCalendarDialog = true },
                 onOpenSaveManager = onOpenSaveManager,
+                onOpenNewGoal = onOpenNewGoal,
                 onOpenCaldarusChat = onOpenCaldarusChat,
                 onSelectVillager = { selectedVillagerId = it },
                 onToggleSealItem = onToggleSealItem,
@@ -341,6 +354,7 @@ private fun HomeDayPage(
     onNextDay: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenSaveManager: () -> Unit,
+    onOpenNewGoal: () -> Unit,
     onOpenCaldarusChat: () -> Unit,
     onSelectVillager: (String) -> Unit,
     onToggleSealItem: (String) -> Unit,
@@ -377,9 +391,9 @@ private fun HomeDayPage(
                     "Friday" -> add(
                         WeeklyEventItem(
                             id = "evt-friday-inn",
-                            emoji = "🍻",
-                            title = "Friday Night at the Sleeping Dragon Inn",
-                            detail = "Townsfolk gather from 5:00 PM for D&D campaigns, stories, and easy multi-gifting.",
+                            icon = Icons.Rounded.LocalBar,
+                            title = "Friday Night at the Inn",
+                            detail = "Townsfolk gather from 5:00 PM at Sleeping Dragon Inn for stories and easy multi-gifting.",
                             badge = "Tonight",
                         )
                     )
@@ -387,18 +401,18 @@ private fun HomeDayPage(
                         add(
                             WeeklyEventItem(
                                 id = "evt-sat-market",
-                                emoji = "⛺",
-                                title = "Saturday Market in Mistria Square",
-                                detail = "Balor, Louis, Vera, Merri, and Darcy run weekend stalls for exclusive recipes, clothes & decor.",
+                                icon = Icons.Rounded.Storefront,
+                                title = "Saturday Market",
+                                detail = "Balor, Louis, Vera, Merri, and Darcy run weekend stalls in Mistria Square.",
                                 badge = "All Day",
                             )
                         )
                         add(
                             WeeklyEventItem(
                                 id = "evt-weekend-date",
-                                emoji = "💐",
+                                icon = Icons.Rounded.Favorite,
                                 title = "Weekend Date Window",
-                                detail = "Invite any 8+ heart romanceable villager to the Bathhouse, Beach, Inn, or Narrows.",
+                                detail = "Invite any 8+ heart romance candidate to the Bathhouse, Beach, Inn, or Narrows.",
                                 badge = "Sat & Sun",
                             )
                         )
@@ -406,7 +420,7 @@ private fun HomeDayPage(
                     "Sunday" -> add(
                         WeeklyEventItem(
                             id = "evt-weekend-date-sun",
-                            emoji = "💐",
+                            icon = Icons.Rounded.Favorite,
                             title = "Weekend Date Window",
                             detail = "Last day of the week for romantic date invitations and bonus relationship scenes.",
                             badge = "Today",
@@ -415,10 +429,10 @@ private fun HomeDayPage(
                     else -> add(
                         WeeklyEventItem(
                             id = "evt-daily-prep",
-                            emoji = "🐉",
+                            icon = Icons.Rounded.WbSunny,
                             title = "Calm Mistria Day",
                             detail = "Tend crops, gift 1 favorite item per villager, and check Balor's Wagon before heading into the Mines.",
-                            badge = weekday,
+                            badge = null,
                         )
                     )
                 }
@@ -444,7 +458,7 @@ private fun HomeDayPage(
         derivedStateOf {
             catalog.crops
                 .filter { it.season == pageSeason }
-                .sortedByDescending { it.sellPrice - it.seedCost }
+                .sortedByDescending { it.seasonNetProfit() }
                 .take(4)
         }
     }
@@ -472,15 +486,15 @@ private fun HomeDayPage(
             start = 16.dp,
             end = 16.dp,
             top = 12.dp,
-            bottom = bottomPadding + 88.dp,
+            bottom = bottomPadding + 84.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Floating Daily Header Card
+        // Daily Header Card (Unclipped Farm Name + Inline Goal & Caldarus Controls)
         item(key = "home_daily_header", contentType = "daily_header") {
             GlassCard(
                 elevated = true,
-                cornerRadius = 24.dp,
+                cornerRadius = 18.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -493,26 +507,31 @@ private fun HomeDayPage(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        // Dragon Save Trigger Avatar
+                        // Clean Emerald Rank Crest (Taps to Manage Farm Saves)
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(scheme.primaryContainer)
-                                .border(1.5.dp, scheme.primary.copy(alpha = 0.6f), CircleShape)
+                                .border(1.dp, glass.glassCompleteBorder, RoundedCornerShape(12.dp))
                                 .clickable(onClick = onOpenSaveManager),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(text = "🐉", fontSize = 22.sp)
+                            Text(
+                                text = uiState.townRank.rankShort,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onPrimaryContainer,
+                            )
                         }
 
-                        // Tappable Date / Season / Farm / Rank center pill
+                        // Date Title
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable(onClick = onOpenCalendar)
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
                         ) {
                             Text(
                                 text = "$pageSeason $pageDay, Year $pageYear",
@@ -521,104 +540,137 @@ private fun HomeDayPage(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = "$weekday • ${save.farmName}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = scheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
-                                Surface(
-                                    shape = CircleShape,
-                                    color = scheme.secondaryContainer,
-                                ) {
-                                    Text(
-                                        text = "${uiState.townRank.rankName} ★",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = scheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "$weekday · ${save.farmName}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
 
-                        // Prev / Next day buttons (trigger the same bouncy pager slide + haptic)
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        // Prev / Next day controls
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             IconButton(
                                 onClick = onPrevDay,
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(scheme.surfaceVariant.copy(alpha = 0.6f)),
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(glass.medallionBg)
+                                    .border(1.dp, glass.glassBorder, RoundedCornerShape(10.dp)),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ChevronLeft,
                                     contentDescription = "Previous day",
                                     tint = scheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                             IconButton(
                                 onClick = onNextDay,
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(scheme.surfaceVariant.copy(alpha = 0.6f)),
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(glass.medallionBg)
+                                    .border(1.dp, glass.glassBorder, RoundedCornerShape(10.dp)),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ChevronRight,
                                     contentDescription = "Next day",
                                     tint = scheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
                     }
 
-                    // Subtle swipe hint + Ask Caldarus Gemini button
+                    // Clean Action Strip: Rank pill + Calendar + Goal + Ask Caldarus
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable(onClick = onOpenCalendar),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CalendarMonth,
-                                contentDescription = "Open calendar",
-                                tint = scheme.primary,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Text(
-                                text = "Swipe anywhere • Calendar",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = glass.medallionBg,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onOpenCalendar),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CalendarMonth,
+                                        contentDescription = "Open calendar",
+                                        tint = scheme.primary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Calendar",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = scheme.onSurface,
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = glass.medallionBg,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onOpenNewGoal),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "Add new goal",
+                                        tint = scheme.primary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Goal",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = scheme.onSurface,
+                                    )
+                                }
+                            }
                         }
+
                         Surface(
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(8.dp),
                             color = scheme.primaryContainer,
-                            border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, glass.glassCompleteBorder),
                             modifier = Modifier
-                                .clip(CircleShape)
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable(onClick = onOpenCaldarusChat),
                         ) {
-                            Text(
-                                text = "✨ Ask Caldarus",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = "Ask Caldarus",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = scheme.onPrimaryContainer,
+                                )
+                            }
                         }
                     }
                 }
@@ -629,7 +681,7 @@ private fun HomeDayPage(
         item(key = "home_birthdays_header", contentType = "section_header") {
             SectionHeader(
                 title = "Birthdays",
-                trailing = if (todaysBirthdays.isNotEmpty()) "Today!" else "${upcomingBirthdays.size} upcoming",
+                trailing = if (todaysBirthdays.isNotEmpty()) "Today" else "${upcomingBirthdays.size} upcoming",
             )
         }
 
@@ -656,7 +708,7 @@ private fun HomeDayPage(
                         VillagerAvatarBadge(
                             name = villager.name,
                             accentHex = villager.accentColor,
-                            size = 48.dp,
+                            size = 44.dp,
                             villagerId = villager.id,
                         )
                         Column(
@@ -668,7 +720,7 @@ private fun HomeDayPage(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = "🎂 ${villager.name}",
+                                    text = villager.name,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = scheme.onSurface,
                                 )
@@ -677,12 +729,12 @@ private fun HomeDayPage(
                                         imageVector = Icons.Rounded.Favorite,
                                         contentDescription = "Romanceable",
                                         tint = glass.heartFilled,
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = Modifier.size(13.dp),
                                     )
                                 }
                             }
                             Text(
-                                text = "Easy gift: ${villager.easyGift} • $hearts❤",
+                                text = "Easy gift: ${villager.easyGift} · $hearts/10 hearts",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -694,7 +746,7 @@ private fun HomeDayPage(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         ) {
                             Text(
-                                text = if (gifted) "Gifted ✓" else "Gift",
+                                text = if (gifted) "Gifted" else "Gift",
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         }
@@ -715,16 +767,16 @@ private fun HomeDayPage(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                                     .clickable { onSelectVillager(villager.id) }
-                                    .padding(vertical = 4.dp),
+                                    .padding(vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 VillagerAvatarBadge(
                                     name = villager.name,
                                     accentHex = villager.accentColor,
-                                    size = 42.dp,
+                                    size = 40.dp,
                                     villagerId = villager.id,
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
@@ -743,12 +795,12 @@ private fun HomeDayPage(
                                 }
                                 Surface(
                                     shape = CircleShape,
-                                    color = scheme.secondaryContainer,
+                                    color = glass.medallionBg,
                                 ) {
                                     Text(
                                         text = "${villager.birthdaySeason.take(3)} ${villager.birthdayDay} (+${daysAway}d)",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = scheme.onSecondaryContainer,
+                                        color = scheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                     )
                                 }
@@ -761,8 +813,8 @@ private fun HomeDayPage(
             item(key = "home_no_birthdays", contentType = "empty_card") {
                 GlassCard {
                     Text(
-                        text = "No more birthdays left in $pageSeason. Check the calendar to prep gifts for next season!",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "No more birthdays left in $pageSeason. Open the calendar to prep gifts for next season.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(14.dp),
                     )
@@ -770,7 +822,7 @@ private fun HomeDayPage(
             }
         }
 
-        // Weekly Mistria Events
+        // Weekly Mistria Events (Clean dark-compatible vector icon box, no repeated weekday badge)
         item(key = "home_weekly_header", contentType = "section_header") {
             SectionHeader(title = "Today in Mistria", trailing = weekday)
         }
@@ -789,12 +841,18 @@ private fun HomeDayPage(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(glass.medallionBg),
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(glass.medallionBg)
+                            .border(1.dp, glass.glassBorder, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(text = evt.emoji, fontSize = 20.sp)
+                        Icon(
+                            imageVector = evt.icon,
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(19.dp),
+                        )
                     }
                     Column(
                         modifier = Modifier.weight(1f),
@@ -802,7 +860,7 @@ private fun HomeDayPage(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
                                 text = evt.title,
@@ -810,16 +868,18 @@ private fun HomeDayPage(
                                 color = scheme.onSurface,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
-                            Surface(
-                                shape = CircleShape,
-                                color = scheme.primaryContainer,
-                            ) {
-                                Text(
-                                    text = evt.badge,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = scheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
+                            if (evt.badge != null) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = scheme.primaryContainer,
+                                ) {
+                                    Text(
+                                        text = evt.badge,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
                             }
                         }
                         Text(
@@ -845,9 +905,9 @@ private fun HomeDayPage(
                 val isToday = fest.day == pageDay
                 val isPrep = fest.prepStartDay != null && pageDay in fest.prepStartDay until fest.day
                 val statusLabel = when {
-                    isToday -> "Festival Today!"
+                    isToday -> "Today"
                     isPrep -> "Prep Window"
-                    fest.day > pageDay -> "In ${fest.day - pageDay} days"
+                    fest.day > pageDay -> "In ${fest.day - pageDay}d"
                     else -> "Passed"
                 }
                 GlassCard(elevated = isToday || isPrep) {
@@ -862,17 +922,32 @@ private fun HomeDayPage(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "🏮 ${fest.name}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = scheme.onSurface,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Event,
+                                    contentDescription = null,
+                                    tint = scheme.tertiary,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Text(
+                                    text = fest.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = scheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 shape = CircleShape,
                                 color = if (isToday) scheme.primary else scheme.tertiaryContainer,
                             ) {
                                 Text(
-                                    text = "${fest.season.take(3)} ${fest.day} • $statusLabel",
+                                    text = "${fest.season.take(3)} ${fest.day} · $statusLabel",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isToday) scheme.onPrimary else scheme.onTertiaryContainer,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
@@ -909,20 +984,19 @@ private fun HomeDayPage(
                 CheckableGlassRow(
                     title = goal.title,
                     subtitle = buildString {
-                        append("${goal.category} • ${goal.season}")
+                        append("${goal.category} · ${goal.season}")
                         if (goal.notes.isNotBlank()) append(" — ${goal.notes}")
                     },
                     checked = goal.done,
-                    leadingEmoji = "📌",
                     onToggle = { onToggleGoal(goal) },
                 )
             }
         }
 
-        // Seasonal Crops Quick Guide
+        // Seasonal Crops Quick Guide (Accurate Season Net Profit — Zero +-105t / Duplicate Copy)
         if (seasonalCrops.isNotEmpty()) {
             item(key = "home_crops_header", contentType = "section_header") {
-                SectionHeader(title = "Top $pageSeason Crops", trailing = "Tessera Profit")
+                SectionHeader(title = "Top $pageSeason Crops", trailing = "Season Net")
             }
             item(key = "home_crops_card", contentType = "crops_card") {
                 GlassCard {
@@ -930,33 +1004,34 @@ private fun HomeDayPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         seasonalCrops.forEach { crop ->
-                            val profit = crop.sellPrice - crop.seedCost
-                            val regrowText = if (crop.regrowDays > 0) "Regrows ${crop.regrowDays}d" else "${crop.growthDays}d grow"
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
                                     Text(
-                                        text = "🌱 ${crop.name}",
+                                        text = crop.name,
                                         style = MaterialTheme.typography.titleSmall,
                                         color = scheme.onSurface,
                                     )
                                     Text(
-                                        text = "$regrowText • ${crop.note}",
+                                        text = "${crop.cleanGrowthSummary()} · ${crop.cleanNote()}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = scheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = "+${profit}t",
+                                    text = crop.formattedProfit(),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = scheme.primary,
                                 )
@@ -979,7 +1054,7 @@ private fun HomeDayPage(
             ) { entry ->
                 CheckableGlassRow(
                     title = entry.item.name + (entry.item.qty?.let { " ×$it" } ?: ""),
-                    subtitle = "${entry.bundleName} • ${entry.item.source}",
+                    subtitle = "${entry.bundleName} · ${entry.item.source}",
                     checked = entry.item.id in save.completedSeals,
                     leadingEmoji = entry.item.emoji,
                     onToggle = { onToggleSealItem(entry.item.id) },

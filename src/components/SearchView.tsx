@@ -8,6 +8,7 @@ import {
 } from '../data/mistriaData';
 import type { FarmSave } from '../types';
 import { getMuseumVisual, getSealVisual } from '../utils/itemIcons';
+import { VillagerAvatar } from './VillagerAvatar';
 
 type SearchCategory =
   | 'villagers'
@@ -192,9 +193,7 @@ export function SearchView({
             <button
               key={pill.key}
               type="button"
-              className={`cat-pill md-interactive ${pill.key} ${
-                active ? 'active' : ''
-              }`}
+              className={`filter-chip md-interactive ${active ? 'selected' : ''}`}
               aria-pressed={active}
               onClick={() => setActiveCat(active ? null : pill.key)}
             >
@@ -208,21 +207,21 @@ export function SearchView({
         <div className="feed-card search-empty-card">
           <div className="stack-sm">
             <h2 className="title-md">Quick index</h2>
-            <p className="body-md tabular-nums">
-              Browse all {VILLAGERS.length} Mistria characters,{' '}
-              {MUSEUM_ITEMS.length} museum highlights, {allSealItems.length}{' '}
-              Mine seal & set items, and {MISTRIA_QUESTS.length} town repair &
-              story quests by typing above or tapping a category.
+            <p className="body-sm tabular-nums">
+              Browse {VILLAGERS.length} Mistria characters, {MUSEUM_ITEMS.length}{' '}
+              museum entries, {allSealItems.length} Mine seal & set offerings,
+              and {MISTRIA_QUESTS.length} town repair quests by typing above or
+              selecting a category.
             </p>
           </div>
         </div>
       )}
 
       {showResults && (
-        <div className="stack-md">
+        <div className="stack-lg">
           {totalMatches === 0 && (
             <div className="feed-card search-empty-card">
-              <p className="body-md">
+              <p className="body-sm">
                 No matches found for “{deferredQuery}”. Try another villager,
                 gift, or mine biome.
               </p>
@@ -230,63 +229,66 @@ export function SearchView({
           )}
 
           {villagerMatches.length > 0 && (
-            <section className="stack-sm virtual-list">
-              <h2 className="title-md tabular-nums">
-                Characters ({villagerMatches.length})
-              </h2>
-              {villagerMatches.map((v) => {
-                const hearts = save.villagerHearts[v.id] ?? 0;
-                return (
-                  <div
-                    key={v.id}
-                    className="feed-card"
-                    style={{ padding: '16px 18px' }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 10,
-                      }}
-                    >
-                      <div
-                        style={{ display: 'flex', alignItems: 'center', gap: 12 }}
-                      >
-                        <span className="inline-avatar" style={{ margin: 0 }}>
-                          {v.name.charAt(0)}
-                        </span>
-                        <div>
-                          <div className="title-sm">
-                            {v.name} {v.romanceable ? '✦' : ''}
-                          </div>
-                          <div className="body-sm">
-                            {v.role} · {v.birthdaySeason} {v.birthdayDay}
+            <section className="feed-section">
+              <div className="section-header-row">
+                <h2 className="section-heading">Characters</h2>
+                <span className="section-count tabular-nums">
+                  {villagerMatches.length}
+                </span>
+              </div>
+              <div className="villagers-grid">
+                {villagerMatches.map((v) => {
+                  const hearts = save.villagerHearts[v.id] ?? 0;
+                  return (
+                    <div key={v.id} className="villager-card">
+                      <div className="villager-card-top">
+                        <div className="villager-card-identity">
+                          <VillagerAvatar
+                            id={v.id}
+                            name={v.name}
+                            size="md"
+                            accentColor={v.accentColor}
+                          />
+                          <div className="feed-row-content">
+                            <div className="title-sm">
+                              {v.name}
+                              {v.romanceable ? (
+                                <span
+                                  className="subtle-badge"
+                                  style={{ marginLeft: 6 }}
+                                >
+                                  Romance
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="body-sm">
+                              {v.role} · {v.birthdaySeason} {v.birthdayDay}
+                            </div>
                           </div>
                         </div>
+                        <button
+                          type="button"
+                          className="filter-chip md-interactive tabular-nums"
+                          aria-label={`Increase hearts for ${v.name}, currently ${hearts} of 10`}
+                          onClick={() => onSetHearts(v.id, (hearts + 1) % 11)}
+                        >
+                          <Heart
+                            size={14}
+                            fill={hearts > 0 ? 'var(--heart-filled)' : 'none'}
+                            color="var(--heart-filled)"
+                          />
+                          <span>{hearts}/10</span>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        className="filter-chip md-interactive tabular-nums"
-                        aria-label={`Increase hearts for ${v.name}, currently ${hearts} of 10`}
-                        onClick={() => onSetHearts(v.id, (hearts + 1) % 11)}
-                      >
-                        <Heart
-                          size={14}
-                          fill={hearts > 0 ? 'var(--heart-filled)' : 'none'}
-                          color="var(--heart-filled)"
-                        />
-                        <span>{hearts}/10</span>
-                      </button>
+                      <div className="body-sm villager-card-gifts">
+                        <strong className="highlight-text">Easy:</strong>{' '}
+                        {v.easyGift} · <strong>Loves:</strong>{' '}
+                        {v.lovedGifts.join(', ')}
+                      </div>
                     </div>
-                    <div className="body-sm" style={{ marginTop: 10 }}>
-                      <strong className="highlight-text">Easy:</strong>{' '}
-                      {v.easyGift} · <strong>Loves:</strong>{' '}
-                      {v.lovedGifts.join(', ')}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </section>
           )}
 

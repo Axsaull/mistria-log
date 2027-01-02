@@ -53,27 +53,15 @@ import com.mistrialog.fieldsofmistria.ui.theme.LocalMistriaGlass
 
 @Composable
 fun MistriaBackdrop(
-    season: String,
+    @Suppress("UNUSED_PARAMETER") season: String,
     modifier: Modifier = Modifier,
 ) {
     val glass = LocalMistriaGlass.current
     val backdropRes = if (glass.isDark) R.drawable.bg_caldarus_dark else R.drawable.bg_mistria_light
 
-    val seasonTint = when (season) {
-        "Spring" -> Color(0xFF7BE3A8)
-        "Summer" -> Color(0xFF86EFAC)
-        "Fall" -> Color(0xFFF5BE78)
-        else -> Color(0xFFC5B4F8)
-    }
-    val animatedTint by animateColorAsState(
-        targetValue = seasonTint,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "seasonTint",
-    )
-
-    val veilTop = if (glass.isDark) Color(0xB80A1713) else Color(0xB0EDF6F1)
-    val veilMid = if (glass.isDark) Color(0x520A1713) else Color(0x58EDF6F1)
-    val veilBot = if (glass.isDark) Color(0xC80A1713) else Color(0xB8EDF6F1)
+    val veilTop = if (glass.isDark) Color(0xE80C1512) else Color(0xEAEEF5F1)
+    val veilMid = if (glass.isDark) Color(0xDD0C1512) else Color(0xE3F2F7F5)
+    val veilBot = if (glass.isDark) Color(0xF20C1512) else Color(0xF0EEF5F1)
 
     Box(modifier = modifier.fillMaxSize()) {
         Image(
@@ -88,19 +76,8 @@ fun MistriaBackdrop(
                 .background(
                     Brush.verticalGradient(
                         0.0f to veilTop,
-                        0.28f to veilMid,
-                        0.72f to veilMid,
+                        0.45f to veilMid,
                         1.0f to veilBot,
-                    )
-                )
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(animatedTint.copy(alpha = 0.16f), Color.Transparent),
-                        radius = 900f,
                     )
                 )
         )
@@ -112,7 +89,7 @@ fun GlassCard(
     modifier: Modifier = Modifier,
     elevated: Boolean = false,
     completed: Boolean = false,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -140,7 +117,7 @@ fun GlassCard(
         shape = shape,
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
-        shadowElevation = if (elevated) 6.dp else 2.dp,
+        shadowElevation = if (elevated) 2.dp else 0.dp,
     ) {
         Column(content = content)
     }
@@ -268,7 +245,7 @@ fun CheckableGlassRow(
 fun AnimatedGradientProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
-    height: Dp = 7.dp,
+    height: Dp = 6.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val animatedProgress by animateFloatAsState(
@@ -293,11 +270,7 @@ fun AnimatedGradientProgressBar(
                     .fillMaxWidth(animatedProgress)
                     .height(height)
                     .clip(CircleShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(scheme.primary, scheme.secondary)
-                        )
-                    ),
+                    .background(scheme.primary),
             )
         }
     }
@@ -406,8 +379,8 @@ fun VillagerAvatarBadge(
             modifier = modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(ringColor.copy(alpha = 0.25f))
-                .border(1.5.dp, ringColor.copy(alpha = 0.78f), CircleShape),
+                .background(ringColor.copy(alpha = 0.2f))
+                .border(1.dp, glass.glassBorder, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -423,7 +396,7 @@ fun VillagerAvatarBadge(
         val bgColor = accentHex?.let {
             runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
         } ?: glass.medallionBg
-        val fgColor = if (accentHex != null) Color.White else Color(0xFF0D2118)
+        val fgColor = if (accentHex != null) Color.White else MaterialTheme.colorScheme.onSurface
 
         Box(
             modifier = modifier
@@ -435,8 +408,8 @@ fun VillagerAvatarBadge(
             Text(
                 text = name.take(1).uppercase(),
                 color = fgColor,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = (size.value * 0.44f).sp,
+                fontWeight = FontWeight.Bold,
+                fontSize = (size.value * 0.42f).sp,
             )
         }
     }
@@ -451,18 +424,18 @@ fun SectionHeader(
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
         if (trailing != null) {
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = trailing,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
