@@ -52,7 +52,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -77,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -549,37 +549,47 @@ private fun HomeDayPage(
                             )
                         }
 
-                        // Prev / Next day controls
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(
-                                onClick = onPrevDay,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(glass.medallionBg)
-                                    .border(1.dp, glass.glassBorder, RoundedCornerShape(10.dp)),
+                        // Prev / Next day segmented control (zero M3 IconButton overlap)
+                        Surface(
+                            shape = RoundedCornerShape(11.dp),
+                            color = glass.medallionBg,
+                            border = BorderStroke(1.dp, glass.glassBorder),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronLeft,
-                                    contentDescription = "Previous day",
-                                    tint = scheme.onSurface,
-                                    modifier = Modifier.size(18.dp),
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 38.dp, height = 36.dp)
+                                        .clickable(role = Role.Button, onClick = onPrevDay),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronLeft,
+                                        contentDescription = "Previous day",
+                                        tint = scheme.onSurface,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .height(20.dp)
+                                        .background(glass.glassBorder),
                                 )
-                            }
-                            IconButton(
-                                onClick = onNextDay,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(glass.medallionBg)
-                                    .border(1.dp, glass.glassBorder, RoundedCornerShape(10.dp)),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = "Next day",
-                                    tint = scheme.onSurface,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 38.dp, height = 36.dp)
+                                        .clickable(role = Role.Button, onClick = onNextDay),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = "Next day",
+                                        tint = scheme.onSurface,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1215,19 +1225,52 @@ private fun MistriaCalendarDialog(
                     text = "$season • Year $year",
                     style = MaterialTheme.typography.titleLarge,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { if (year > 1) year -= 1 },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous year")
-                    }
-                    Text(text = "Y$year", style = MaterialTheme.typography.labelLarge)
-                    IconButton(
-                        onClick = { if (year < 99) year += 1 },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Next year")
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = scheme.surfaceVariant.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, scheme.outlineVariant),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clickable(
+                                    enabled = year > 1,
+                                    role = Role.Button,
+                                    onClick = { if (year > 1) year -= 1 },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronLeft,
+                                contentDescription = "Previous year",
+                                tint = if (year > 1) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Text(
+                            text = "Y$year",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = scheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clickable(
+                                    enabled = year < 99,
+                                    role = Role.Button,
+                                    onClick = { if (year < 99) year += 1 },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = "Next year",
+                                tint = if (year < 99) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }

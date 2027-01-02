@@ -88,7 +88,7 @@ fun AssistantScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "asst_header", contentType = "header") {
-            SectionHeader(title = "Mistria Assistant", trailing = "Native v2.4.0")
+            SectionHeader(title = "Mistria Assistant", trailing = "Native v2.4.1")
         }
 
         // Ask Caldarus (Gemini AI) Hero Card

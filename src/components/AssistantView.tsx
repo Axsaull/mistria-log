@@ -273,7 +273,7 @@ export function AssistantView({
                     />
                     <div>
                       <div className="title-sm">
-                        Download Native Android APK (v2.4.0)
+                        Download Native Android APK (v2.4.1)
                       </div>
                       <div className="body-sm">
                         Native Kotlin &amp; Compose · Polished UI, Voice Gemini &amp; Portraits

@@ -204,7 +204,7 @@
         "Crystal Rose",
         "Middlemist",
         "Rose",
-        "Spring Galette"
+        "Temple Flower"
       ],
       "accentColor": "#4ea363",
       "schedule": "Celine’s Cottage & General Store garden · Fri night at Inn"
@@ -223,7 +223,7 @@
         "Green Tea",
         "Lavender Tea",
         "Quiche",
-        "Tea with Lemon"
+        "Cup of Tea"
       ],
       "accentColor": "#c47b3a",
       "schedule": "Sleeping Dragon Inn (all day)"
@@ -238,7 +238,7 @@
       "birthdayDay": 20,
       "easyGift": "Chocolate",
       "lovedGifts": [
-        "Chocolate Cake",
+        "Caldosian Chocolate Cake",
         "Ice Cream Sundae",
         "Strawberry Shortcake",
         "Golden Cheesecake",
@@ -277,7 +277,7 @@
       "easyGift": "Blackberry",
       "lovedGifts": [
         "Chocolate",
-        "Hot Chocolate",
+        "Hot Cocoa",
         "Lemon Pie",
         "Monarch Butterfly",
         "Lost Crown of Aldaria"
@@ -406,7 +406,7 @@
       "romanceable": false,
       "birthdaySeason": "Fall",
       "birthdayDay": 20,
-      "easyGift": "Cattail Fluff",
+      "easyGift": "Cattail",
       "lovedGifts": [
         "Middlemist",
         "Red Wine",
@@ -747,30 +747,30 @@
     {
       "id": "spell-full-restore",
       "name": "Full Restore",
-      "manaCost": "2 Mana",
-      "source": "Caldarus Dragon Statue (Starter Shrine)",
+      "manaCost": "1 Mana",
+      "source": "Reach Mine Floor 10 (Caldarus Dream)",
       "effect": "Instantly restores your full Health and Stamina anywhere."
     },
     {
       "id": "spell-summon-rain",
       "name": "Summon Rain",
-      "manaCost": "2 Mana",
+      "manaCost": "1 Mana",
       "source": "Break Floor 20 Water Seal",
-      "effect": "Calls a gentle rainstorm for the following day to water all crops."
+      "effect": "Summons a rainstorm immediately to water all planted crops."
     },
     {
       "id": "spell-growth",
       "name": "Growth",
       "manaCost": "2 Mana",
       "source": "Break Floor 40 Earth Seal",
-      "effect": "Advances nearby planted crops by one full growth stage instantly."
+      "effect": "Advances crops in a 3×3 area by one growth stage and speeds tree growth."
     },
     {
       "id": "spell-dragons-breath",
       "name": "Dragon's Breath",
-      "manaCost": "3 Mana",
+      "manaCost": "2 Mana",
       "source": "Break Floor 60 Fire Seal",
-      "effect": "Blasts a cone of draconic flame; lights the Floor 90 Dragon Forge."
+      "effect": "Blasts draconic flame to damage enemies, clear Deep Woods vines, & light Floor 90 Forge."
     },
     {
       "id": "spell-void-sight",
@@ -1116,9 +1116,9 @@
               "id": "key-marigold",
               "name": "Marigold",
               "seasons": [
-                "Fall"
+                "Summer"
               ],
-              "source": "Fall flower (General Store or Balor’s Cart)",
+              "source": "Summer flower (Eastern Road forage, seeds, or Balor’s Cart)",
               "emoji": "🌼",
               "qty": null
             },
@@ -1202,7 +1202,7 @@
               "seasons": [
                 "Spring"
               ],
-              "source": "Spring · Petal Breeze weather · River/Pond",
+              "source": "Spring · Windy (Cherry Blossom) · Pond (Small shadow)",
               "emoji": "🌸",
               "qty": null
             },
@@ -1212,7 +1212,7 @@
               "seasons": [
                 "Fall"
               ],
-              "source": "Fall · Windy weather · River/Pond",
+              "source": "Fall · Windy weather · River (Small shadow)",
               "emoji": "🍃",
               "qty": null
             },
@@ -1222,7 +1222,7 @@
               "seasons": [
                 "Summer"
               ],
-              "source": "Summer · Thunderstorm weather · Ocean/River",
+              "source": "Summer · Thunderstorm weather · River (Medium shadow)",
               "emoji": "⚡",
               "qty": null
             },
@@ -1232,7 +1232,7 @@
               "seasons": [
                 "Winter"
               ],
-              "source": "Winter · Blizzard weather · Pond/River",
+              "source": "Winter · Snow / Blizzard · Ocean (Medium shadow)",
               "emoji": "❄️",
               "qty": null
             }
@@ -1248,9 +1248,9 @@
               "id": "leg-bug-fairy",
               "name": "Fairy Bee",
               "seasons": [
-                "Spring"
+                "Fall"
               ],
-              "source": "Spring · Overworld near flowers & The Summit",
+              "source": "Fall · Sunny / Windy · 6 AM–11 AM (Overworld)",
               "emoji": "🐝",
               "qty": null
             },
@@ -1258,9 +1258,9 @@
               "id": "leg-bug-crown",
               "name": "Flower Crown Beetle",
               "seasons": [
-                "Summer"
+                "Spring"
               ],
-              "source": "Summer · Clear weather · Eastern Road & Summit",
+              "source": "Spring · Sunny / Windy · 6 AM–8 PM (Overworld)",
               "emoji": "🪲",
               "qty": null
             },
@@ -1270,7 +1270,7 @@
               "seasons": [
                 "Summer"
               ],
-              "source": "Summer · Evening/Night · Narrows & Deep Woods",
+              "source": "Summer · Sunny · 8 PM–2 AM (Overworld)",
               "emoji": "✨",
               "qty": null
             },
@@ -1278,9 +1278,11 @@
               "id": "leg-bug-snail",
               "name": "Speedy Snail",
               "seasons": [
+                "Spring",
+                "Summer",
                 "Fall"
               ],
-              "source": "Fall · Rainy weather · Eastern Road & Farm",
+              "source": "Spring–Fall · Any (no storm) · 6 AM–5 PM (Overworld)",
               "emoji": "🐌",
               "qty": null
             },
@@ -1290,7 +1292,7 @@
               "seasons": [
                 "Winter"
               ],
-              "source": "Winter · Snowy weather · Overworld & Summit",
+              "source": "Winter · Snowy / Blizzard · Overworld (Any time)",
               "emoji": "❄️",
               "qty": null
             }
@@ -1346,7 +1348,7 @@
               "seasons": [
                 "Summer"
               ],
-              "source": "General Store Summer seeds",
+              "source": "General Store Summer seeds (9d grow)",
               "emoji": "🍉",
               "qty": null
             },
@@ -1366,7 +1368,7 @@
               "seasons": [
                 "Summer"
               ],
-              "source": "General Store Summer seeds (regrows!)",
+              "source": "General Store Summer seeds (6d single harvest · mills into Sugar)",
               "emoji": "🎋",
               "qty": null
             }
@@ -1537,7 +1539,7 @@
       "title": "Apiaries and Terrariums",
       "category": "Intro & Market",
       "gate": "Ruby Town Rank (Lv. 30)",
-      "materials": "Complete Errol & Celine crafting quest",
+      "materials": "Meet Luc at the Inn for \"Insect Opportunity\"",
       "unlocks": "Honey Apiaries, Bug Pheromones, & Fish Bait"
     },
     {
@@ -1626,46 +1628,46 @@
       "seasons": [
         "Spring"
       ],
-      "weather": "Petal Breeze",
-      "location": "River / Pond (Lv. 30 perk)",
+      "weather": "Windy",
+      "location": "Pond · Small shadow (Lv. 30 perk)",
       "rarity": "Legendary"
     },
     {
       "id": "f-catfish",
       "name": "Catfish",
       "category": "Fish",
-      "setName": "Spring River",
+      "setName": "All-Season Pond",
       "seasons": [
-        "Spring",
-        "Summer"
+        "Any"
       ],
-      "weather": "Rainy",
-      "location": "Narrows & Eastern River",
+      "weather": "Any",
+      "location": "Mistria & Eastern Road Ponds (Medium shadow)",
       "rarity": "Uncommon"
     },
     {
       "id": "f-salmon",
       "name": "Salmon",
       "category": "Fish",
-      "setName": "Fall River",
+      "setName": "Spring & Fall River",
       "seasons": [
+        "Spring",
         "Fall"
       ],
       "weather": "Any",
-      "location": "Mistria River",
+      "location": "Mistria River (Large shadow)",
       "rarity": "Common"
     },
     {
       "id": "f-red-snapper",
       "name": "Red Snapper",
       "category": "Fish",
-      "setName": "Spring Ocean",
+      "setName": "Spring & Fall Ocean",
       "seasons": [
         "Spring",
-        "Summer"
+        "Fall"
       ],
       "weather": "Any",
-      "location": "The Beach (Ocean)",
+      "location": "The Beach Ocean (Large shadow)",
       "rarity": "Common"
     },
     {
@@ -1690,7 +1692,7 @@
         "Summer"
       ],
       "weather": "Thunderstorm",
-      "location": "Ocean / River (Lv. 30 perk)",
+      "location": "River · Medium shadow (Lv. 30 perk)",
       "rarity": "Legendary"
     },
     {
@@ -1702,7 +1704,7 @@
         "Fall"
       ],
       "weather": "Windy",
-      "location": "River / Pond (Lv. 30 perk)",
+      "location": "River · Small shadow (Lv. 30 perk)",
       "rarity": "Legendary"
     },
     {
@@ -1713,8 +1715,8 @@
       "seasons": [
         "Winter"
       ],
-      "weather": "Blizzard",
-      "location": "Pond / River (Lv. 30 perk)",
+      "weather": "Snow / Blizzard",
+      "location": "Ocean · Medium shadow (Lv. 30 perk)",
       "rarity": "Legendary"
     },
     {
@@ -1793,12 +1795,12 @@
       "id": "f-coelacanth",
       "name": "Coelacanth",
       "category": "Fish",
-      "setName": "Deep Woods Fish",
+      "setName": "Ancient Ruins Fish",
       "seasons": [
         "Any"
       ],
-      "weather": "Rainy",
-      "location": "Deep Woods River (Giant shadow)",
+      "weather": "Any",
+      "location": "Ancient Ruins (F81–99) · Large shadow",
       "rarity": "Rare"
     },
     {
@@ -1809,8 +1811,8 @@
       "seasons": [
         "Spring"
       ],
-      "weather": "Sunny",
-      "location": "Eastern Road & Farm",
+      "weather": "Sunny / Windy",
+      "location": "Overworld (6 AM–8 PM)",
       "rarity": "Common"
     },
     {
@@ -1819,23 +1821,24 @@
       "category": "Insects",
       "setName": "Legendary Insects",
       "seasons": [
-        "Spring"
+        "Fall"
       ],
-      "weather": "Any",
-      "location": "The Summit & Meadows",
+      "weather": "Sunny / Windy",
+      "location": "Overworld (6 AM–11 AM)",
       "rarity": "Legendary"
     },
     {
       "id": "i-bumblebee",
       "name": "Bumblebee",
       "category": "Insects",
-      "setName": "Bee Set",
+      "setName": "Multi-Season Bugs",
       "seasons": [
         "Spring",
-        "Summer"
+        "Summer",
+        "Fall"
       ],
-      "weather": "Sunny",
-      "location": "Overworld wildflowers",
+      "weather": "Sunny / Windy",
+      "location": "Overworld (6 AM–8 PM)",
       "rarity": "Common"
     },
     {
@@ -1844,10 +1847,10 @@
       "category": "Insects",
       "setName": "Legendary Insects",
       "seasons": [
-        "Summer"
+        "Spring"
       ],
-      "weather": "Sunny",
-      "location": "The Summit & Eastern Road",
+      "weather": "Sunny / Windy",
+      "location": "Overworld (6 AM–8 PM)",
       "rarity": "Legendary"
     },
     {
@@ -1858,8 +1861,8 @@
       "seasons": [
         "Summer"
       ],
-      "weather": "Any",
-      "location": "Narrows & Deep Woods (Night)",
+      "weather": "Sunny",
+      "location": "Overworld (8 PM–2 AM)",
       "rarity": "Legendary"
     },
     {
@@ -1868,11 +1871,10 @@
       "category": "Insects",
       "setName": "Rare Insects",
       "seasons": [
-        "Spring",
-        "Fall"
+        "Spring"
       ],
-      "weather": "Any",
-      "location": "Eastern Road bushes",
+      "weather": "No storm",
+      "location": "Overworld (6 AM–8 PM)",
       "rarity": "Rare"
     },
     {
@@ -1881,10 +1883,12 @@
       "category": "Insects",
       "setName": "Legendary Insects",
       "seasons": [
+        "Spring",
+        "Summer",
         "Fall"
       ],
-      "weather": "Rainy",
-      "location": "Farm & Eastern Road",
+      "weather": "No storm",
+      "location": "Overworld (6 AM–5 PM)",
       "rarity": "Legendary"
     },
     {
@@ -1895,8 +1899,8 @@
       "seasons": [
         "Winter"
       ],
-      "weather": "Snowy",
-      "location": "The Summit & Narrows",
+      "weather": "Snowy / Blizzard",
+      "location": "Overworld (Any time)",
       "rarity": "Legendary"
     },
     {
@@ -1927,12 +1931,12 @@
       "id": "i-copper-beetle",
       "name": "Copper Nugget Beetle",
       "category": "Insects",
-      "setName": "Deep Earth Bugs",
+      "setName": "Upper Mines Bugs",
       "seasons": [
         "Any"
       ],
       "weather": "Any",
-      "location": "Deep Earth (F41–59)",
+      "location": "Upper Mines (F1–19) · Break Copper nodes",
       "rarity": "Uncommon"
     },
     {
@@ -2011,12 +2015,12 @@
       "id": "fl-plum-blossom",
       "name": "Plum Blossom",
       "category": "Flora",
-      "setName": "Spring Flowers",
+      "setName": "Winter Forage",
       "seasons": [
-        "Spring"
+        "Winter"
       ],
       "weather": "Any",
-      "location": "Spring Tree / Balor’s Cart",
+      "location": "Western Ruins trees (Winter) / Balor’s Cart",
       "rarity": "Uncommon"
     },
     {
@@ -2047,12 +2051,12 @@
       "id": "fl-middlemist",
       "name": "Middlemist",
       "category": "Flora",
-      "setName": "Summer Flowers",
+      "setName": "Spring Forage",
       "seasons": [
-        "Summer"
+        "Spring"
       ],
       "weather": "Any",
-      "location": "Rare Summer flower (Celine & Zorel love!)",
+      "location": "Rare Spring flower anywhere (Celine & Zorel love!)",
       "rarity": "Rare"
     },
     {
@@ -2071,12 +2075,12 @@
       "id": "fl-marigold",
       "name": "Marigold",
       "category": "Flora",
-      "setName": "Fall Flowers",
+      "setName": "Summer Forage",
       "seasons": [
-        "Fall"
+        "Summer"
       ],
       "weather": "Any",
-      "location": "Fall Flower (needed for F90 Magic Key)",
+      "location": "Summer flower (Eastern Road / needed for F90 Magic Key)",
       "rarity": "Common"
     },
     {
@@ -2100,19 +2104,19 @@
         "Winter"
       ],
       "weather": "Any",
-      "location": "Winter Flower seeds",
+      "location": "Winter forage (Eastern Road, Beach, Narrows) & seeds",
       "rarity": "Uncommon"
     },
     {
       "id": "fl-snowdrop",
       "name": "Snowdrop Anemone",
       "category": "Flora",
-      "setName": "Winter Forage",
+      "setName": "Spring Forage",
       "seasons": [
-        "Winter"
+        "Spring"
       ],
       "weather": "Any",
-      "location": "Eastern Road & Narrows",
+      "location": "Spring forage (Eastern Road & Narrows)",
       "rarity": "Common"
     },
     {
@@ -2256,7 +2260,7 @@
         "Any"
       ],
       "weather": "Any",
-      "location": "Overworld & Mines dig spots",
+      "location": "The Western Ruins dig spots",
       "rarity": "Uncommon"
     },
     {
@@ -2311,36 +2315,36 @@
       "id": "a-ritual-tablet",
       "name": "Black Tablet",
       "category": "Archaeology",
-      "setName": "Ritual Set (Mining Lv. 45)",
+      "setName": "Oopart Set (Arch. Lv. 30)",
       "seasons": [
         "Any"
       ],
       "weather": "Any",
-      "location": "Mines Ritual Chambers (Lost to History perk)",
+      "location": "Overworld dig spots (Well Placed perk)",
       "rarity": "Rare"
     },
     {
       "id": "a-mist-relic",
       "name": "Weightless Stone",
       "category": "Archaeology",
-      "setName": "Mist Set (Arch. Lv. 60)",
+      "setName": "Oopart Set (Arch. Lv. 30)",
       "seasons": [
         "Any"
       ],
       "weather": "Any",
-      "location": "Daily Mist Spot (Mist Sight perk)",
+      "location": "Overworld dig spots (Well Placed perk)",
       "rarity": "Rare"
     },
     {
       "id": "a-caldarus-statuette",
       "name": "Statuette of Caldarus",
       "category": "Archaeology",
-      "setName": "Dragon Set",
+      "setName": "Caldosian Set",
       "seasons": [
         "Any"
       ],
       "weather": "Any",
-      "location": "Deep Woods & Ancient Ruins",
+      "location": "The Eastern Road dig spots",
       "rarity": "Rare"
     },
     {
@@ -2389,157 +2393,157 @@
       "sellPrice": 135,
       "growthDays": 5,
       "regrowDays": 3,
-      "note": "Top Spring profit regrower (8 harvests if planted Day 1)"
+      "note": "Top Spring profit regrower · Unlocked after General Store repair"
     },
     {
       "id": "crop-strawberry",
       "name": "Strawberry",
       "season": "Spring",
-      "seedCost": 250,
-      "sellPrice": 115,
-      "growthDays": 4,
+      "seedCost": 300,
+      "sellPrice": 125,
+      "growthDays": 5,
       "regrowDays": 3,
-      "note": "Fast regrower · Museum Spring Crops & Henrietta loved gift"
+      "note": "Museum Spring Crops & Henrietta loved gift"
     },
     {
-      "id": "crop-turnip",
-      "name": "Turnip",
+      "id": "crop-cabbage",
+      "name": "Cabbage",
       "season": "Spring",
-      "seedCost": 30,
-      "sellPrice": 45,
-      "growthDays": 4,
+      "seedCost": 70,
+      "sellPrice": 180,
+      "growthDays": 9,
       "regrowDays": 0,
-      "note": "Quick early cash & Restocking Food Reserves quest"
+      "note": "Top single-harvest Spring crop · Ship 1 for Cabbage Slaw (Reina)"
     },
     {
       "id": "crop-potato",
       "name": "Potato",
       "season": "Spring",
-      "seedCost": 50,
+      "seedCost": 40,
       "sellPrice": 75,
-      "growthDays": 4,
-      "regrowDays": 0,
-      "note": "Great for Holt & Nora Baked Potato gifts"
-    },
-    {
-      "id": "crop-sugarcane",
-      "name": "Sugar Cane",
-      "season": "Summer",
-      "seedCost": 200,
-      "sellPrice": 95,
-      "growthDays": 4,
-      "regrowDays": 3,
-      "note": "Regrows every 3 days · Mill into Sugar for Darcy & baking"
-    },
-    {
-      "id": "crop-watermelon",
-      "name": "Watermelon",
-      "season": "Summer",
-      "seedCost": 150,
-      "sellPrice": 280,
       "growthDays": 6,
       "regrowDays": 0,
-      "note": "High single-harvest value · Holt & Henrietta love"
-    },
-    {
-      "id": "crop-corn",
-      "name": "Corn",
-      "season": "Summer",
-      "seedCost": 250,
-      "sellPrice": 120,
-      "growthDays": 5,
-      "regrowDays": 3,
-      "note": "Steady Summer regrower · Great cooking ingredient"
+      "note": "Great for Holt & Nora Baked Potato gifts"
     },
     {
       "id": "crop-tea",
       "name": "Tea",
       "season": "Summer",
-      "seedCost": 250,
-      "sellPrice": 115,
+      "seedCost": 300,
+      "sellPrice": 135,
       "growthDays": 5,
       "regrowDays": 3,
-      "note": "Brew Green/Jasmine Tea for Josephine & Adeline"
+      "note": "Top Summer profit regrower · Brew Tea for Josephine & Adeline"
     },
     {
-      "id": "crop-cranberry",
-      "name": "Cranberry",
-      "season": "Fall",
-      "seedCost": 250,
-      "sellPrice": 115,
-      "growthDays": 4,
+      "id": "crop-corn",
+      "name": "Corn",
+      "season": "Summer",
+      "seedCost": 300,
+      "sellPrice": 125,
+      "growthDays": 5,
       "regrowDays": 3,
-      "note": "Top Fall regrower · 8 harvests per season"
+      "note": "Steady Summer regrower · Henrietta loved gift"
     },
     {
-      "id": "crop-pumpkin",
-      "name": "Pumpkin",
-      "season": "Fall",
-      "seedCost": 160,
-      "sellPrice": 300,
+      "id": "crop-watermelon",
+      "name": "Watermelon",
+      "season": "Summer",
+      "seedCost": 70,
+      "sellPrice": 180,
+      "growthDays": 9,
+      "regrowDays": 0,
+      "note": "Top single-harvest Summer crop · Holt & Henrietta love"
+    },
+    {
+      "id": "crop-sugarcane",
+      "name": "Sugar Cane",
+      "season": "Summer",
+      "seedCost": 40,
+      "sellPrice": 80,
       "growthDays": 6,
       "regrowDays": 0,
-      "note": "Cook Pumpkin Pie for Adeline, Eiland, & Hayden"
+      "note": "Single harvest · Mill into Sugar for Darcy & baking"
+    },
+    {
+      "id": "crop-onion",
+      "name": "Onion",
+      "season": "Fall",
+      "seedCost": 300,
+      "sellPrice": 135,
+      "growthDays": 5,
+      "regrowDays": 3,
+      "note": "Top Fall profit regrower · Unlocked after General Store repair"
     },
     {
       "id": "crop-wheat",
       "name": "Wheat",
       "season": "Fall",
-      "seedCost": 80,
-      "sellPrice": 135,
-      "growthDays": 4,
-      "regrowDays": 0,
-      "note": "Mill into Flour for baking & Holt loved gift"
+      "seedCost": 300,
+      "sellPrice": 150,
+      "growthDays": 9,
+      "regrowDays": 3,
+      "note": "Regrows every 3d · Mill into Flour & Holt loved gift"
     },
     {
-      "id": "crop-marigold",
-      "name": "Marigold",
+      "id": "crop-cranberry",
+      "name": "Cranberry",
       "season": "Fall",
-      "seedCost": 60,
-      "sellPrice": 95,
-      "growthDays": 4,
+      "seedCost": 300,
+      "sellPrice": 125,
+      "growthDays": 5,
+      "regrowDays": 3,
+      "note": "Reliable Fall regrower · 8 harvests if planted Day 1"
+    },
+    {
+      "id": "crop-pumpkin",
+      "name": "Pumpkin",
+      "season": "Fall",
+      "seedCost": 70,
+      "sellPrice": 180,
+      "growthDays": 9,
       "regrowDays": 0,
-      "note": "Keep spare for Floor 90 Magic Key & Caldarus easy gift"
+      "note": "Top single-harvest Fall crop · Cook Pumpkin Pie for Adeline/Eiland/Hayden"
     },
     {
       "id": "crop-snowpeas",
       "name": "Snow Peas",
       "season": "Winter",
       "seedCost": 300,
-      "sellPrice": 140,
+      "sellPrice": 125,
       "growthDays": 5,
       "regrowDays": 3,
-      "note": "Best Winter profit regrower · Seafood Snow Pea Noodles"
+      "note": "Top Winter profit regrower · Seafood Snow Pea Noodles"
     },
     {
       "id": "crop-daikon",
       "name": "Daikon Radish",
       "season": "Winter",
-      "seedCost": 110,
-      "sellPrice": 195,
-      "growthDays": 5,
+      "seedCost": 70,
+      "sellPrice": 180,
+      "growthDays": 9,
       "regrowDays": 0,
-      "note": "Museum Winter Crops & crisp cooking staple"
+      "note": "Top single-harvest Winter crop · Museum Winter Crops"
     },
     {
-      "id": "crop-frostlily",
-      "name": "Frost Lily",
+      "id": "crop-cauliflower",
+      "name": "Cauliflower",
       "season": "Winter",
-      "seedCost": 90,
-      "sellPrice": 150,
-      "growthDays": 5,
+      "seedCost": 40,
+      "sellPrice": 75,
+      "growthDays": 6,
       "regrowDays": 0,
-      "note": "Loved by Celine · Museum Winter Flowers"
+      "note": "Solid mid-tier Winter crop · Great for Cauliflower Curry"
     },
     {
       "id": "crop-beet",
       "name": "Beet",
       "season": "Winter",
-      "seedCost": 70,
-      "sellPrice": 120,
+      "seedCost": 25,
+      "sellPrice": 40,
       "growthDays": 4,
       "regrowDays": 0,
-      "note": "Loved raw & as Beet Soup by Valen & Vera"
+      "note": "Fast 4d crop · Loved raw & as Beet Soup by Valen & Vera"
     }
   ]
 }
